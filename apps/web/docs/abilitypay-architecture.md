@@ -24,3 +24,8 @@ Participant decisions are recorded as immutable receipts. Payment execution
 and NDIS claim submission are hard-disabled. A plan manager or authorised
 finance professional remains responsible for regulated payment and claiming
 workflows.
+
+The [MapAble Pay sandbox](../../abilitypay-sandbox/README.md) tests the same
+handoff with synthetic records through a dedicated preview API and database.
+It captures a new review decision against the exact invoice digest before
+preparing a handoff or allowing a test-only provider operation.
