@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 export class CareAccessError extends Error {
   constructor(
     message: string,
-    public code: "FORBIDDEN" | "NOT_FOUND" = "FORBIDDEN"
+    public code: "FORBIDDEN" | "NOT_FOUND" = "FORBIDDEN",
   ) {
     super(message);
     this.name = "CareAccessError";
@@ -17,7 +17,7 @@ export class CareAccessError extends Error {
 
 export async function assertProviderOrgAccess(
   user: CurrentUser,
-  organisationId: string
+  organisationId: string,
 ): Promise<void> {
   if (isAdminRole(user.primaryRole)) return;
   const orgIds = await getUserOrganisationIds(user.id);
@@ -28,7 +28,7 @@ export async function assertProviderOrgAccess(
 
 export function assertParticipantOwnsBooking(
   user: CurrentUser,
-  booking: Pick<CareBooking, "participantId">
+  booking: Pick<CareBooking, "participantId">,
 ): void {
   if (isAdminRole(user.primaryRole)) return;
   if (booking.participantId !== user.id) {
@@ -41,7 +41,7 @@ export async function assertCanViewCareRequest(
   request: {
     participantId: string;
     assignedOrganisationId: string | null;
-  }
+  },
 ): Promise<void> {
   if (isAdminRole(user.primaryRole)) return;
   if (request.participantId === user.id) return;
@@ -52,9 +52,47 @@ export async function assertCanViewCareRequest(
   throw new CareAccessError("Care request access denied");
 }
 
+/** Source controls Local privacy even when its metadata version is unknown. */
+export function isLocalCareRequestOrigin(intakeMetadata: unknown): boolean {
+  return Boolean(
+    intakeMetadata &&
+    typeof intakeMetadata === "object" &&
+    !Array.isArray(intakeMetadata) &&
+    "source" in intakeMetadata &&
+    intakeMetadata.source === "mapable_local",
+  );
+}
+
+/** Keep Local requests behind Care authority in older, broader subsystems. */
+export async function assertLocalCareRequestVisibility(
+  user: CurrentUser,
+  request: {
+    participantId: string;
+    assignedOrganisationId: string | null;
+    intakeMetadata: unknown;
+  },
+): Promise<void> {
+  if (isLocalCareRequestOrigin(request.intakeMetadata)) {
+    await assertCanViewCareRequest(user, request);
+  }
+}
+
+/** Provider actions require an assigned organisation even for an owner/admin. */
+export function assertLocalCareRequestProviderHandoff(request: {
+  assignedOrganisationId: string | null;
+  intakeMetadata: unknown;
+}): void {
+  if (
+    isLocalCareRequestOrigin(request.intakeMetadata) &&
+    !request.assignedOrganisationId
+  ) {
+    throw new CareAccessError("Care request has not been shared", "NOT_FOUND");
+  }
+}
+
 export async function assertWorkerAssignedToShift(
   user: CurrentUser,
-  shift: Pick<CareShift, "workerProfileId">
+  shift: Pick<CareShift, "workerProfileId">,
 ): Promise<void> {
   if (isAdminRole(user.primaryRole)) return;
   if (!shift.workerProfileId) {
@@ -77,7 +115,10 @@ export async function workerProfileForUser(userId: string) {
 
 export async function assertCanViewCareShift(
   user: CurrentUser,
-  shift: Pick<CareShift, "participantId" | "organisationId" | "workerProfileId">
+  shift: Pick<
+    CareShift,
+    "participantId" | "organisationId" | "workerProfileId"
+  >,
 ): Promise<void> {
   if (isAdminRole(user.primaryRole)) return;
 
@@ -98,7 +139,10 @@ export async function assertCanViewCareShift(
 
 export async function assertCanMutateCareShift(
   user: CurrentUser,
-  shift: Pick<CareShift, "participantId" | "organisationId" | "workerProfileId">
+  shift: Pick<
+    CareShift,
+    "participantId" | "organisationId" | "workerProfileId"
+  >,
 ): Promise<void> {
   if (isAdminRole(user.primaryRole)) return;
 

@@ -3,6 +3,10 @@ import type { CareRequestType, Prisma } from "@prisma/client";
 import { createAuditEvent } from "@/lib/audit/audit-event-service";
 import { recordBookingTimelineEvent } from "@/lib/bookings/timeline-service";
 import { syncCalendarForCareRequest } from "@/lib/calendar/calendar-service";
+import {
+  assertLocalCareRequestProviderHandoff,
+  isLocalCareRequestOrigin,
+} from "@/lib/care/access-control";
 import { phase4Config } from "@/lib/config/phase4";
 import { platformPatternsConfig } from "@/lib/config/platform-patterns";
 import { checkConsent } from "@/lib/consent/consent-service";
@@ -213,6 +217,7 @@ export async function providerAcceptCareRequest(
     where: { id: careRequestId },
   });
   if (!existing) throw new Error("NOT_FOUND");
+  assertLocalCareRequestProviderHandoff(existing);
   if (
     existing.assignedOrganisationId &&
     actorOrganisationIds &&
@@ -222,7 +227,12 @@ export async function providerAcceptCareRequest(
   }
 
   const request = await prisma.careRequest.update({
-    where: { id: careRequestId },
+    where: {
+      id: careRequestId,
+      ...(isLocalCareRequestOrigin(existing.intakeMetadata)
+        ? { assignedOrganisationId: existing.assignedOrganisationId }
+        : {}),
+    },
     data: { status: "confirmed" },
   });
 
@@ -262,4 +272,23 @@ export async function providerAcceptCareRequest(
   );
 
   return request;
+}
+
+export async function providerDeclineCareRequest(careRequestId: string) {
+  const existing = await prisma.careRequest.findUnique({
+    where: { id: careRequestId },
+    select: { assignedOrganisationId: true, intakeMetadata: true },
+  });
+  if (!existing) throw new Error("NOT_FOUND");
+  assertLocalCareRequestProviderHandoff(existing);
+
+  return prisma.careRequest.update({
+    where: {
+      id: careRequestId,
+      ...(isLocalCareRequestOrigin(existing.intakeMetadata)
+        ? { assignedOrganisationId: existing.assignedOrganisationId }
+        : {}),
+    },
+    data: { status: "cancelled" },
+  });
 }

@@ -269,6 +269,32 @@ describe("MapAble Local participant journey", () => {
     expect(retry).toEqual(first);
   });
 
+  it("reports an origin denial without blaming the account or losing the draft", async () => {
+    fetchMock.mockResolvedValueOnce(searchResponse());
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: "ORIGIN_DENIED" }), {
+        status: 403,
+      }),
+    );
+    render(<LocalDiscovery requestsEnabled />);
+    await prepareDraft();
+    fireEvent.click(screen.getByRole("button", { name: "Save private draft" }));
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      expect.stringContaining("Saving is unavailable from this address"),
+    );
+    expect(
+      screen.queryByText(/this account cannot save this request/i),
+    ).toBeNull();
+    expect(
+      (
+        screen.getByLabelText(
+          "What support would you like?",
+        ) as HTMLTextAreaElement
+      ).value,
+    ).toContain("community activity");
+  });
+
   it("requires fresh review when the selected offering has changed and preserves the participant's text", async () => {
     fetchMock.mockResolvedValueOnce(searchResponse());
     fetchMock.mockResolvedValueOnce(

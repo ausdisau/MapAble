@@ -48,6 +48,14 @@ Only active, undeleted offerings from active verified care-provider organisation
 
 POST /api/local/requests is a same-origin, JSON, cookie-session browser command. It rejects bearer credentials in this slice and derives the actor from the authenticated session. It accepts participant self-service only, including a participant role assigned alongside another primary role. Delegated and native marketplace actions remain gated until their authority/scopes are reconciled.
 
+The browser Origin must exactly match the validated server-side NEXTAUTH_URL.
+HTTPS is required except for explicitly configured loopback HTTP development/test
+origins. Missing or malformed origin configuration fails closed before session or
+database work. Next can construct request.url from an internal listener address,
+so that value and request-supplied Host/Forwarded headers do not establish the
+trusted browser origin. This follows the configured-target-origin approach in
+the [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#identifying-the-target-origin).
+
 The strict body requires a selected offering and its reviewed update timestamp, locality, normalized searchCriteria, request type, title, description, explicit review and a UUID idempotency key. It does not accept a participant ID, delegate ID, provider assignment, status, booking, funding or disclosure flags.
 
 The domain command revalidates publication, activity, locality, requested service and all required access/communication features within the transaction. A source revision change returns a recoverable conflict. Search criteria are privately retained in intakeMetadata, included in the command hash and shown during review and later retrieval. They do not set shareAccessibility or send an existing accessibility profile.
@@ -57,6 +65,17 @@ Idempotency uses the existing CareRequest primary-key constraint with a server-d
 The shared createCareRequest helper now requires explicit sharing confirmation and active consent whenever shareAccessibility is true. The broader exact-purpose authority/consent reconciliation is still required for later recipient disclosures.
 
 Saved drafts remain readable when discovery or saving is switched off. The read page scopes the database query to the authenticated participant, and only describes a draft as an unsent private Local draft when the source/version and unassigned/unbooked state support that statement. Existing authorised staff access remains; the UI does not claim that only the participant can access all Care records.
+
+Existing provider detail, matching-review, Care/Transport state and booking-graph
+read paths also enforce the Care visibility boundary for Local-origin records.
+The Local marker is protected regardless of its metadata version. Provider accept
+and decline routes apply that authority before mutation; the domain command also
+rejects provider acceptance or decline of an unassigned Local request, including
+calls by an owner or administrator. An authorised sharing/handoff step must exist
+before those provider transitions can apply. These corrections protect the new
+Local records across the identified existing readers and commands. Broader
+non-Local coordinator and legacy authority reconciliation remains a separate Core
+work item; this is not a claim that all platform access paths have been audited.
 
 ## Accessibility acceptance
 
@@ -80,19 +99,19 @@ If discovery or saving fails, return a truthful recoverable error. Do not substi
 
 Local verification completed for the integration and follow-up repairs:
 
-| Check                                                                  | Result                                                                                                                                                                             |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Full web TypeScript check                                              | Passed on the patched dependency graph.                                                                                                                                            |
-| Full application Vitest suite                                          | 1,893 tests passed across 351 files; two optional Billing database tests in one file were skipped because no local PostgreSQL was used. All 95 Local tests passed within this run. |
-| Isolated Git-fixture tests for restored gates                          | 17 tests passed.                                                                                                                                                                   |
-| Full application ESLint and changed test/seed files                    | Passed with zero warnings on the patched graph.                                                                                                                                    |
-| Existing formatting check                                              | Passed, including the inherited workflow formatting repair.                                                                                                                        |
-| Prisma dependency compatibility                                        | Three native tests passed, including a temporary SQLite migration.                                                                                                                 |
-| Production dependency policy                                           | Zero high/critical records and zero exceptions; three moderate and four low records remain visible.                                                                                |
-| Package boundaries, secret patterns, route auth and public-field scans | Passed; the route/public-surface checks include Local.                                                                                                                             |
-| Technical document validation                                          | Passed.                                                                                                                                                                            |
+| Check                                                                  | Result                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Full web TypeScript check                                              | Passed on the patched dependency graph.                                                                                                                                                                                                                      |
+| Full application Vitest suite                                          | 1,978 tests passed across 356 files, including all 180 Local tests in 12 files. Two optional Billing database tests in one file were skipped because no local PostgreSQL was used. The full run includes the origin and cross-subsystem privacy corrections. |
+| Isolated Git-fixture tests for restored gates                          | 17 tests passed.                                                                                                                                                                                                                                             |
+| Full application ESLint and changed test/seed files                    | Passed with zero warnings on the patched graph.                                                                                                                                                                                                              |
+| Existing formatting check                                              | Passed, including the inherited workflow formatting repair.                                                                                                                                                                                                  |
+| Prisma dependency compatibility                                        | Three native tests passed, including a temporary SQLite migration.                                                                                                                                                                                           |
+| Production dependency policy                                           | Zero high/critical records and zero exceptions; three moderate and four low records remain visible.                                                                                                                                                          |
+| Package boundaries, secret patterns, route auth and public-field scans | Passed; the route/public-surface checks include Local.                                                                                                                                                                                                       |
+| Technical document validation                                          | Passed.                                                                                                                                                                                                                                                      |
 
-The initial published commit, 2fba353a146fc660dd9a27b965e6d98c0da36bc7, also passed the hosted production build, 78 existing browser accessibility tests, migration integrity/schema checks and migration from an empty PostgreSQL database. These results do not establish production deployment or assistive-technology user acceptance. Later revisions add the Local browser journey and dependency repairs; their exact-commit execution evidence is recorded in [PR #54](https://github.com/ausdisau/MapAble/pull/54).
+The dependency-repair commit, 77086e2a27b8cd4cca27764ff0fa2cc198af19ad, passed hosted web CI (including the production build), security, repository boundaries, migration integrity/schema checks and migration from an empty PostgreSQL database. Its 78 existing browser accessibility tests passed; the added Local journey exposed an internal-listener/browser-origin mismatch before saving. The configured-origin correction and additional cross-subsystem privacy assertions are included in this revision. Exact-commit execution evidence for the final browser journey is recorded in [PR #54](https://github.com/ausdisau/MapAble/pull/54). These checks do not establish production deployment or assistive-technology user acceptance.
 
 Focused tests cover public-projection privacy, exact geography, all-required criteria before pagination, expiry, source revalidation, flags, route input/error handling, same-origin session binding, actor isolation, changed-payload retries, unique-key recovery, audit rollback, disclosure confirmation, keyboard/review/retry UI and own-draft retrieval. Unit transaction tests exercise a controlled database double. The browser acceptance gate additionally runs real search, save, replay, concurrent-save, conflict and retrieval requests against a guarded synthetic PostgreSQL fixture, without route interception or a mocked command.
 

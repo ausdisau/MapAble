@@ -29,6 +29,7 @@ const body = {
 };
 function request(
   options: {
+    url?: string;
     origin?: string | null;
     contentType?: string;
     authorization?: string;
@@ -36,25 +37,29 @@ function request(
     headers?: Record<string, string>;
   } = {},
 ) {
-  return new Request("https://mapable.example/api/local/requests", {
-    method: "POST",
-    headers: {
-      "Content-Type": options.contentType ?? "application/json",
-      ...(options.origin === null
-        ? {}
-        : { Origin: options.origin ?? "https://mapable.example" }),
-      ...(options.authorization
-        ? { Authorization: options.authorization }
-        : {}),
-      ...options.headers,
+  return new Request(
+    options.url ?? "https://mapable.example/api/local/requests",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": options.contentType ?? "application/json",
+        ...(options.origin === null
+          ? {}
+          : { Origin: options.origin ?? "https://mapable.example" }),
+        ...(options.authorization
+          ? { Authorization: options.authorization }
+          : {}),
+        ...options.headers,
+      },
+      body: options.text ?? JSON.stringify(body),
     },
-    body: options.text ?? JSON.stringify(body),
-  });
+  );
 }
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("MAPABLE_LOCAL_ENABLED", "true");
   vi.stubEnv("MAPABLE_LOCAL_REQUESTS_ENABLED", "true");
+  vi.stubEnv("NEXTAUTH_URL", "https://mapable.example");
   mocks.session.mockResolvedValue(actor);
   mocks.create.mockResolvedValue({
     request: { id: "local-draft", status: "draft" },
@@ -88,6 +93,76 @@ describe("Local browser draft route", () => {
     });
     expect((await POST(request())).status).toBe(200);
   });
+
+  it("accepts the configured browser origin when Next exposes an internal listener URL", async () => {
+    vi.stubEnv("NEXTAUTH_URL", "http://127.0.0.1:3000/");
+    const result = await POST(
+      request({
+        url: "http://0.0.0.0:3000/api/local/requests",
+        origin: "http://127.0.0.1:3000",
+        headers: {
+          host: "127.0.0.1:3000",
+          "sec-fetch-site": "same-origin",
+        },
+      }),
+    );
+    expect(result.status).toBe(201);
+    expect(mocks.create).toHaveBeenCalledWith(actor, body);
+  });
+
+  it("does not trust matching request and forwarded hosts as a substitute for the configured origin", async () => {
+    const result = await POST(
+      request({
+        url: "https://other.example/api/local/requests",
+        origin: "https://other.example",
+        headers: {
+          host: "other.example",
+          "x-forwarded-host": "mapable.example",
+          "x-forwarded-proto": "https",
+          "sec-fetch-site": "same-origin",
+        },
+      }),
+    );
+    expect(result.status).toBe(403);
+    expect(await result.json()).toMatchObject({ code: "ORIGIN_DENIED" });
+    expect(mocks.session).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "http://mapable.example",
+    "https://sub.mapable.example",
+    "https://mapable.example:444",
+    "https://mapable.example.attacker.test",
+    "null",
+  ])("rejects a different or opaque origin %s", async (origin) => {
+    expect((await POST(request({ origin }))).status).toBe(403);
+    expect(mocks.session).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    undefined,
+    "",
+    "not-a-url",
+    "http://mapable.example",
+    "https://user:password@mapable.example",
+    "https://mapable.example/auth",
+    "https://mapable.example/?origin=other",
+    "https://mapable.example/#fragment",
+    "file:///tmp/mapable",
+  ])(
+    "fails closed for an unusable configured auth origin %s",
+    async (origin) => {
+      vi.stubEnv("NEXTAUTH_URL", origin);
+      const result = await POST(request());
+      expect(result.status).toBe(503);
+      expect(await result.json()).toMatchObject({
+        code: "LOCAL_ORIGIN_UNAVAILABLE",
+      });
+      expect(mocks.session).not.toHaveBeenCalled();
+      expect(mocks.create).not.toHaveBeenCalled();
+    },
+  );
 
   it("checks flags before session or database work", async () => {
     vi.stubEnv("MAPABLE_LOCAL_ENABLED", "false");

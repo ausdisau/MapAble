@@ -5,6 +5,7 @@ import {
   createLocalCareRequest,
   LocalCareRequestError,
 } from "@/lib/care/local-request-service";
+import { isLocalHostname } from "@/lib/config/canonical-url";
 import { getLocalConfig } from "@/lib/config/local";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,29 @@ function response(body: unknown, status: number) {
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
+}
+
+function configuredBrowserOrigin(): string | null {
+  // Next can construct request.url from its internal listener (for example
+  // 0.0.0.0 behind a proxy). The configured auth origin is the browser boundary;
+  // request-controlled Host/Forwarded headers must never establish that trust.
+  try {
+    const origin = new URL(process.env.NEXTAUTH_URL?.trim() ?? "");
+    if (
+      (origin.protocol !== "https:" &&
+        !(origin.protocol === "http:" && isLocalHostname(origin.hostname))) ||
+      origin.username ||
+      origin.password ||
+      origin.pathname !== "/" ||
+      origin.search ||
+      origin.hash
+    ) {
+      return null;
+    }
+    return origin.origin;
+  } catch {
+    return null;
+  }
 }
 
 export async function POST(request: Request) {
@@ -31,8 +55,18 @@ export async function POST(request: Request) {
   if (request.headers.has("authorization")) {
     return response({ error: "Sign in to MapAble to save your draft." }, 401);
   }
+  const trustedOrigin = configuredBrowserOrigin();
+  if (!trustedOrigin) {
+    return response(
+      {
+        error: "Saving Local drafts is unavailable.",
+        code: "LOCAL_ORIGIN_UNAVAILABLE",
+      },
+      503,
+    );
+  }
   if (
-    request.headers.get("origin") !== new URL(request.url).origin ||
+    request.headers.get("origin") !== trustedOrigin ||
     request.headers.get("sec-fetch-site") === "cross-site"
   ) {
     return response(

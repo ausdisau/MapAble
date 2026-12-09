@@ -11,6 +11,8 @@ import {
 const OFFERING_ID = "a11y-local-community-offering";
 const OFFERING_TITLE = "Synthetic Local community support";
 const DRAFT_TITLE = "Synthetic Local support draft acceptance";
+const DRAFT_DESCRIPTION =
+  "Synthetic test request: support attending a local community group.";
 const localFixtureEnabled = process.env.MAPABLE_A11Y_LOCAL_FIXTURE === "true";
 
 /**
@@ -141,9 +143,7 @@ test.describe("Local private Care draft acceptance", () => {
       .fill(DRAFT_TITLE);
     await page
       .getByLabel("What support would you like?", { exact: true })
-      .fill(
-        "Synthetic test request: support attending a local community group.",
-      );
+      .fill(DRAFT_DESCRIPTION);
     await expectNoSeriousAxe(page, "/local draft review");
     const reviewed = page.getByRole("checkbox", {
       name: "I have reviewed these details and want to save a private draft.",
@@ -161,7 +161,11 @@ test.describe("Local private Care draft acceptance", () => {
     );
     await page.keyboard.press("Enter");
     const saveResponse = await saveResponsePromise;
-    expect(saveResponse.status()).toBe(201);
+    const receipt = await saveResponse.json();
+    expect(
+      saveResponse.status(),
+      `Local save response code: ${receipt.code ?? "created"}`,
+    ).toBe(201);
     expect(saveResponse.headers()["cache-control"]).toContain(
       "private, no-store",
     );
@@ -173,7 +177,6 @@ test.describe("Local private Care draft acceptance", () => {
     });
     expect(command).not.toHaveProperty("participantId");
     expect(command).not.toHaveProperty("assignedOrganisationId");
-    const receipt = await saveResponse.json();
     expect(receipt).toMatchObject({
       created: true,
       request: { id: expect.any(String), status: "draft" },
@@ -270,20 +273,88 @@ test.describe("Local private Care draft acceptance", () => {
       storageState: "tests/a11y/.auth/provider.json",
     });
     try {
-      const otherPage = await otherContext.newPage();
-      const denied = await otherPage.goto(
-        `/care/requests/${receipt.request.id}`,
-        { waitUntil: "domcontentloaded" },
+      const deniedState = await otherContext.request.get(
+        `/api/orchestration/care-transport/${receipt.request.id}`,
       );
       expect(
-        denied?.status(),
-        "a different account must not read the private draft",
+        deniedState.status(),
+        "an unrelated provider must not read private Care orchestration state",
       ).toBe(404);
-      await expect(
-        otherPage.getByRole("heading", { name: DRAFT_TITLE, exact: true }),
-      ).toHaveCount(0);
+      expect(await deniedState.json()).toEqual({ error: "Not found" });
+
+      const deniedGraph = await otherContext.request.post(
+        "/api/booking-graph/validate",
+        { data: { careRequestId: receipt.request.id, buildGraph: true } },
+      );
+      expect(deniedGraph.status()).toBe(404);
+      expect(await deniedGraph.json()).toEqual({ error: "Not found" });
+
+      for (const action of ["accept", "decline"]) {
+        const deniedAction = await otherContext.request.post(
+          `/api/care/requests/${receipt.request.id}/${action}`,
+        );
+        expect(
+          deniedAction.status(),
+          `an unrelated provider must not ${action} a private draft`,
+        ).toBe(404);
+        expect(await deniedAction.json()).toEqual({ error: "Not found" });
+      }
+
+      const otherPage = await otherContext.newPage();
+      for (const route of [
+        `/care/requests/${receipt.request.id}`,
+        `/provider/care/${receipt.request.id}`,
+      ]) {
+        const denied = await otherPage.goto(route, {
+          waitUntil: "domcontentloaded",
+        });
+        // Next can stream the not-found UI after sending HTTP 200 headers.
+        // Verify the denial and response body; the API checks above require 404.
+        expect([200, 404]).toContain(denied?.status());
+        await expect(
+          otherPage.getByRole("heading", {
+            name: "We could not find that MapAble page.",
+            exact: true,
+          }),
+        ).toBeVisible();
+        const deniedBody = await denied?.text();
+        expect(deniedBody).toBeDefined();
+        expect(deniedBody).not.toContain(DRAFT_TITLE);
+        expect(deniedBody).not.toContain(DRAFT_DESCRIPTION);
+        await expect(
+          otherPage.getByRole("heading", { name: DRAFT_TITLE, exact: true }),
+        ).toHaveCount(0);
+        await expect(
+          otherPage.getByText(DRAFT_DESCRIPTION, { exact: true }),
+        ).toHaveCount(0);
+      }
     } finally {
       await otherContext.close();
     }
+
+    const coordinatorContext = await browser.newContext({
+      baseURL: origin.origin,
+      storageState: "tests/a11y/.auth/coordinator.json",
+    });
+    try {
+      const deniedReview = await coordinatorContext.request.get(
+        `/api/matching/care/${receipt.request.id}/review`,
+      );
+      expect(
+        deniedReview.status(),
+        "an unrelated coordinator must not read private Care matching data",
+      ).toBe(404);
+      expect(await deniedReview.json()).toEqual({ error: "Not found" });
+    } finally {
+      await coordinatorContext.close();
+    }
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(
+      page.getByText(
+        "Saved privately in your Care account. This draft has not been sent to a provider or booked.",
+        { exact: true },
+      ),
+    ).toBeVisible();
   });
 });

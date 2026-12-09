@@ -384,11 +384,13 @@ export function LocalDiscovery({
       }
       if (!response.ok) {
         setSaveError(
-          response.status === 403
-            ? "This account cannot save this request. Your text is still here; you can return to the search or ask MapAble for help."
-            : response.status === 503
-              ? "Saving private drafts is currently unavailable. Your text is still here; please try again later."
-              : "We could not confirm that your draft was saved. Try again with the same details so we can check the same request.",
+          code === "ORIGIN_DENIED"
+            ? "Saving is unavailable from this address. Your text is still here; keep this tab open and ask MapAble for help."
+            : response.status === 403
+              ? "This account cannot save this request. Your text is still here; you can return to the search or ask MapAble for help."
+              : response.status === 503
+                ? "Saving private drafts is currently unavailable. Your text is still here; please try again later."
+                : "We could not confirm that your draft was saved. Try again with the same details so we can check the same request.",
         );
         return;
       }
