@@ -94,6 +94,9 @@ jobs:
           pnpm exec prisma validate
           pnpm exec prisma generate
 
+      - name: Verify the scoped Prisma configuration dependency
+        run: node --test tests/ci/prisma-config-compatibility.test.mjs
+
       - name: Package and domain boundaries
         run: |
           pnpm check:package-boundaries
@@ -113,7 +116,7 @@ jobs:
       - name: Check formatting
         run: |
           pnpm format:check
-          pnpm exec prettier --check "../../.github/workflows/web-*.yml" "tests/ci/monorepo-gates.test.mjs"
+          pnpm exec prettier --check "../../.github/workflows/web-*.yml" "tests/ci/*.test.mjs"
 
       - name: Lint
         run: pnpm lint

@@ -14,7 +14,9 @@ Deterministic validation and consent checks remain outside AI. Human review is r
 
 The integration base is canonical MapAble main at 4b8e848d8dae958e925cc46a158ac3485988ec53. Standalone main was refreshed at eb041a9fc9421d1e9cfc105e239bd58f7440016c. The exact source ledger is [source-parity.json](./source-parity.json).
 
-This is selective reconciliation, not complete parity between the two repositories. The canonical mobile authorization endpoints, token implementation and user lookup are preserved. Packages, lockfiles, database schema, existing mobile workflows, production environment and deployment aliases are unchanged.
+This is selective reconciliation, not complete parity between the two repositories. The canonical mobile authorization endpoints, token implementation and user lookup are preserved. Database schema, existing mobile workflows, production environment and deployment aliases are unchanged.
+
+Restoring the dependency gate exposed inherited advisories and expired exceptions. A separate maintenance commit patches the web dependency graph while retaining React 18, Next 15, Prisma 6 and pnpm 10.12.1. The one parent-scoped major dependency override has an isolated Prisma compatibility experiment. Exact versions, advisory evidence and compatibility limits are recorded in [dependency-remediation-2026-12-09.md](./dependency-remediation-2026-12-09.md). No audit exception is renewed to make the check pass.
 
 PR #50 source 0df1de3c8a55e0995349aa9f9c990d5bf7cabdd0 contributes Care/Employment links into filtered discovery, visible filters, empty-state recovery and honest demo-directory labels. A regression correction also clears location state when users clear all filters. The original PR is not merged or closed by this work.
 
@@ -76,24 +78,27 @@ If discovery or saving fails, return a truthful recoverable error. Do not substi
 
 ## Verification and remaining gates
 
-Local verification completed before opening the integration PR:
+Local verification completed for the integration and follow-up repairs:
 
-| Check | Result |
-|---|---|
-| Full web TypeScript check | Passed after correcting two imported test-fixture type mismatches. |
-| Local, Care handoff, Core and native-auth regression tests | 113 tests passed across 11 files. |
-| Isolated Git-fixture tests for restored gates | 17 tests passed. |
-| ESLint over changed application and test files | Passed with zero warnings. |
-| Package boundaries, secret patterns, route auth and public-field scans | Passed; the route/public-surface checks include Local. |
-| Technical document validation | Passed. |
+| Check                                                                  | Result                                                                                                                                                                             |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full web TypeScript check                                              | Passed on the patched dependency graph.                                                                                                                                            |
+| Full application Vitest suite                                          | 1,893 tests passed across 351 files; two optional Billing database tests in one file were skipped because no local PostgreSQL was used. All 95 Local tests passed within this run. |
+| Isolated Git-fixture tests for restored gates                          | 17 tests passed.                                                                                                                                                                   |
+| Full application ESLint and changed test/seed files                    | Passed with zero warnings on the patched graph.                                                                                                                                    |
+| Existing formatting check                                              | Passed, including the inherited workflow formatting repair.                                                                                                                        |
+| Prisma dependency compatibility                                        | Three native tests passed, including a temporary SQLite migration.                                                                                                                 |
+| Production dependency policy                                           | Zero high/critical records and zero exceptions; three moderate and four low records remain visible.                                                                                |
+| Package boundaries, secret patterns, route auth and public-field scans | Passed; the route/public-surface checks include Local.                                                                                                                             |
+| Technical document validation                                          | Passed.                                                                                                                                                                            |
 
-No full production build, live database transaction or assistive-technology user session is claimed by these local results.
+The initial published commit, 2fba353a146fc660dd9a27b965e6d98c0da36bc7, also passed the hosted production build, 78 existing browser accessibility tests, migration integrity/schema checks and migration from an empty PostgreSQL database. These results do not establish production deployment or assistive-technology user acceptance. Later revisions add the Local browser journey and dependency repairs; their exact-commit execution evidence is recorded in [PR #54](https://github.com/ausdisau/MapAble/pull/54).
 
-Focused tests cover public-projection privacy, exact geography, all-required criteria before pagination, expiry, source revalidation, flags, route input/error handling, same-origin session binding, actor isolation, changed-payload retries, unique-key recovery, audit rollback, disclosure confirmation, keyboard/review/retry UI and own-draft retrieval. The transaction tests exercise a controlled database double; actual concurrent database commands remain a release verification requirement.
+Focused tests cover public-projection privacy, exact geography, all-required criteria before pagination, expiry, source revalidation, flags, route input/error handling, same-origin session binding, actor isolation, changed-payload retries, unique-key recovery, audit rollback, disclosure confirmation, keyboard/review/retry UI and own-draft retrieval. Unit transaction tests exercise a controlled database double. The browser acceptance gate additionally runs real search, save, replay, concurrent-save, conflict and retrieval requests against a guarded synthetic PostgreSQL fixture, without route interception or a mocked command.
 
 The restored root workflows include type checking, unit/integration tests, package/domain boundaries, migration history and migration-from-zero, production build, accessibility and security/dependency checks. Definitions and passing focused tests do not establish that the full release gate has passed. See the pull request's exact-head results for current execution evidence.
 
-No local PostgreSQL runtime is available in this environment. No production database is used for verification. Full workflow results, real database races, browser acceptance and live-user task testing must be recorded before enabling production transactions.
+No local PostgreSQL runtime is available in this environment. No production database is used for verification. The hosted jobs supply disposable PostgreSQL. Full workflow results, the real database concurrency scenario, browser acceptance and live-user task testing must be recorded before enabling production transactions.
 
 ## Next integration stage
 
