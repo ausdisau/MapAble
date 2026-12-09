@@ -21,13 +21,19 @@ const SENSITIVE_PREFIXES = [
   "app/api/incidents",
   "app/api/participant-profile",
   "app/api/data-vault",
+  "app/api/local",
 ];
 
 const AUTH_IMPORT =
   /requireApi|requireAuth|getServerSession|auth\(|requireAdmin|getToken|requirePermission|requireApiPermission|requireApiAdmin|requireAnyBillingPermission|requireBilling|requireOrganisation|requireParticipant|adminRoutes|getBillingHandler|getParticipantsHandler|getWorkersHandler|getBookingsHandler|getSafeguardingHandler|getComplianceHandler|getCommandCentreHandler|CronSecret|ADMIN_CRON|verifyCron|assertCron|withAdmin|withAuthorization|canTriggerAdminIngestion|verifyN8nWebhookSignature|verifyWebhook|cron-auth/;
 
 /** Intentionally public or low-sensitivity lookup routes (documented). */
-const ALLOWLIST = new Set(["app/api/care/platform-org/route.ts"]);
+const ALLOWLIST = new Set([
+  "app/api/care/platform-org/route.ts",
+  // Explicitly approved public catalogue projection; no participant records.
+  // Private Local commands remain subject to this authentication gate.
+  "app/api/local/search/route.ts",
+]);
 
 function walkRoutes(dir: string, out: string[] = []): string[] {
   if (!fs.existsSync(dir)) return out;

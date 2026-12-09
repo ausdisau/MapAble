@@ -8,7 +8,14 @@ import path from "node:path";
 
 const ROOT = process.cwd();
 
-const PUBLIC_DIRS = ["app/(core)", "app/(marketing)"];
+const PUBLIC_DIRS = [
+  "app/(core)",
+  "app/(marketing)",
+  "app/local",
+  "components/local",
+  "app/api/local/search",
+  "lib/local",
+];
 
 const SENSITIVE_FIELD_HINTS =
   /ndisParticipantNumber|ndisNumber|dateOfBirth|exactAddress|streetAddress|medicareNumber|passportNumber/i;

@@ -4,11 +4,13 @@
  * Flags PRs that *introduce* foreign domain aggregate writes in non-owner packages.
  * Pre-existing write sites (e.g. only touched by import-order lint) are not failed.
  */
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-const ROOT = process.cwd();
+// Anchor both filesystem and Git paths to this application, even when invoked
+// from the monorepo root. Git's default diff paths are repository-relative.
+const ROOT = path.resolve(path.dirname(process.argv[1]!), "../..");
 
 const OWNERSHIP: Array<{
   ownerPrefixes: string[];
@@ -92,30 +94,71 @@ function isAllowlisted(file: string): boolean {
   return CROSS_DOMAIN_ALLOWLIST.some((p) => file.startsWith(p));
 }
 
-function changedFiles(base: string): string[] {
-  try {
-    return execSync(`git diff --name-only ${base}...HEAD`, { encoding: "utf8" })
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  } catch {
-    return [];
+function git(args: string[]): string {
+  return execFileSync("git", args, {
+    cwd: ROOT,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 20 * 1024 * 1024,
+  });
+}
+
+function comparisonBase(): string | null {
+  const base =
+    process.env.BASE_SHA ||
+    process.env.GITHUB_BASE_SHA ||
+    process.env.GITHUB_EVENT_BEFORE;
+  if (!base || /^0+$/.test(base)) {
+    if (
+      process.env.GITHUB_ACTIONS === "true" ||
+      (process.env.CI && process.env.CI !== "false" && process.env.CI !== "0")
+    ) {
+      throw new Error(
+        "BASE_SHA is required in CI; provide a fetched comparison commit (not an all-zero push SHA).",
+      );
+    }
+    return null;
   }
+  // Resolve to a commit before constructing a revision range; do not interpolate
+  // environment input into a shell command or silently accept a missing base.
+  return git([
+    "rev-parse",
+    "--verify",
+    "--end-of-options",
+    `${base}^{commit}`,
+  ]).trim();
+}
+
+function changedFiles(base: string): string[] {
+  return git([
+    "diff",
+    "--relative",
+    "--no-ext-diff",
+    "--name-only",
+    "-z",
+    `${base}...HEAD`,
+    "--",
+    ".",
+  ])
+    .split("\0")
+    .filter(Boolean);
 }
 
 function addedDiffLines(base: string, file: string): string {
-  try {
-    const patch = execSync(`git diff ${base}...HEAD -- ${file}`, {
-      encoding: "utf8",
-    });
-    return patch
-      .split("\n")
-      .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
-      .map((l) => l.slice(1))
-      .join("\n");
-  } catch {
-    return "";
-  }
+  const patch = git([
+    "diff",
+    "--relative",
+    "--no-ext-diff",
+    "--no-textconv",
+    `${base}...HEAD`,
+    "--",
+    file,
+  ]);
+  return patch
+    .split("\n")
+    .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
+    .map((l) => l.slice(1))
+    .join("\n");
 }
 
 function main(): void {
@@ -130,14 +173,10 @@ function main(): void {
     process.exit(1);
   }
 
-  const base =
-    process.env.BASE_SHA ||
-    process.env.GITHUB_BASE_SHA ||
-    process.env.GITHUB_EVENT_BEFORE;
-
-  if (!base || base === "0000000000000000000000000000000000000000") {
+  const base = comparisonBase();
+  if (!base) {
     console.log(
-      "OK: DOMAIN_OWNERSHIP.md present (skip changed-file scan: no BASE_SHA)",
+      "OK: DOMAIN_OWNERSHIP.md present (local document-only check; set BASE_SHA to scan changes)",
     );
     process.exit(0);
   }
@@ -184,4 +223,12 @@ function main(): void {
   );
 }
 
-main();
+try {
+  main();
+} catch (error) {
+  console.error(
+    "Domain ownership check FAILED:",
+    error instanceof Error ? error.message : error,
+  );
+  process.exit(1);
+}

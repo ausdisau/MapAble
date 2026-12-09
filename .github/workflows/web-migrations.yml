@@ -1,0 +1,153 @@
+name: Web migrations
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-migrations-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: apps/web
+
+jobs:
+  integrity:
+    name: Web migration integrity and schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mapable_migrations
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HUSKY: "0"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mapable_migrations?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/mapable_migrations?schema=public
+    steps:
+      - name: Check out the full comparison history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Resolve a real comparison commit
+        env:
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          base="$EVENT_BASE_SHA"
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+            base="$(git rev-parse --verify 'HEAD^')"
+          fi
+          base="$(git rev-parse --verify --end-of-options "${base}^{commit}")"
+          git merge-base "$base" HEAD > /dev/null
+          printf 'BASE_SHA=%s\n' "$base" >> "$GITHUB_ENV"
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check migration order and historical SQL
+        run: |
+          pnpm ci:migration-order
+          pnpm ci:migration-integrity
+
+      - name: Check the schema on disposable Postgres
+        run: |
+          pnpm exec prisma db push --accept-data-loss --skip-generate
+          pnpm exec prisma generate
+          pnpm exec prisma validate
+
+      - name: Compare the database with the complete Prisma schema
+        # The package declares the prisma directory as its schema root.
+        run: |
+          pnpm exec prisma migrate diff \
+            --from-url "$DATABASE_URL" \
+            --to-schema-datamodel prisma \
+            --exit-code
+
+  from-zero:
+    name: Web migrate from zero
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mapable_from_zero
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HUSKY: "0"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mapable_from_zero?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/mapable_from_zero?schema=public
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply every migration to an empty disposable database
+        # This is a hard gate. Schema push in other jobs cannot substitute for it.
+        run: |
+          set -euo pipefail
+          pnpm exec prisma migrate deploy 2>&1 | tee "$RUNNER_TEMP/mapable-migrate-from-zero.log"
+
+      - name: Preserve migration diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-migrate-from-zero-log
+          path: ${{ runner.temp }}/mapable-migrate-from-zero.log
+          retention-days: 7

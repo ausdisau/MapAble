@@ -1,4 +1,4 @@
-import type { CareRequestType } from "@prisma/client";
+import type { CareRequestType, Prisma } from "@prisma/client";
 
 import { createAuditEvent } from "@/lib/audit/audit-event-service";
 import { recordBookingTimelineEvent } from "@/lib/bookings/timeline-service";
@@ -10,30 +10,38 @@ import { notifyUser } from "@/lib/notifications/notification-service";
 import { assertProviderReadyToServe } from "@/lib/onboarding/provider-service-ready";
 import { prisma } from "@/lib/prisma";
 
-export async function createCareRequest(params: {
-  participantId: string;
-  createdById: string;
-  requestType: CareRequestType;
-  title: string;
-  description: string;
-  preferredDate?: Date;
-  startTime?: string;
-  endTime?: string;
-  address?: string;
-  suburb?: string;
-  state?: string;
-  accessRequirementsSummary?: string;
-  linkedTransportRequired?: boolean;
-  shareAccessibility?: boolean;
-  shareAccessibilityConfirmed?: boolean;
-  fundingSourceId?: string;
-  tasks?: unknown[];
-}) {
-  if (
-    params.shareAccessibility &&
-    params.shareAccessibilityConfirmed &&
-    params.accessRequirementsSummary
-  ) {
+export async function createCareRequest(
+  params: {
+    participantId: string;
+    createdById: string;
+    requestType: CareRequestType;
+    title: string;
+    description: string;
+    preferredDate?: Date;
+    startTime?: string;
+    endTime?: string;
+    address?: string;
+    suburb?: string;
+    state?: string;
+    accessRequirementsSummary?: string;
+    linkedTransportRequired?: boolean;
+    shareAccessibility?: boolean;
+    shareAccessibilityConfirmed?: boolean;
+    fundingSourceId?: string;
+    tasks?: unknown[];
+  },
+  options: {
+    /** Domain commands may supply a transaction to commit draft + audit together. */
+    tx?: Prisma.TransactionClient;
+    /** Server-derived identity only; never copy a client-supplied record ID here. */
+    requestId?: string;
+    intakeMetadata?: Prisma.InputJsonValue;
+  } = {},
+) {
+  if (params.shareAccessibility) {
+    if (!params.shareAccessibilityConfirmed) {
+      throw new Error("CONSENT_REQUIRED");
+    }
     const hasConsent = await checkConsent({
       subjectUserId: params.participantId,
       scope: "care.accessibility_share",
@@ -43,8 +51,10 @@ export async function createCareRequest(params: {
     }
   }
 
-  const request = await prisma.careRequest.create({
+  const db = options.tx ?? prisma;
+  const request = await db.careRequest.create({
     data: {
+      ...(options.requestId ? { id: options.requestId } : {}),
       participantId: params.participantId,
       createdById: params.createdById,
       requestType: params.requestType,
@@ -63,6 +73,7 @@ export async function createCareRequest(params: {
       shareAccessibility: params.shareAccessibility ?? false,
       fundingSourceId: params.fundingSourceId,
       tasks: (params.tasks ?? []) as object,
+      intakeMetadata: options.intakeMetadata,
       status: "draft",
     },
   });
@@ -73,6 +84,7 @@ export async function createCareRequest(params: {
     entityType: "CareRequest",
     entityId: request.id,
     participantId: params.participantId,
+    tx: options.tx,
   });
 
   return request;
@@ -87,7 +99,7 @@ export type CareRequestSubmitResult = {
 
 export async function submitCareRequest(
   careRequestId: string,
-  actorUserId: string
+  actorUserId: string,
 ): Promise<CareRequestSubmitResult> {
   const request = await prisma.careRequest.update({
     where: { id: careRequestId },
@@ -117,7 +129,8 @@ export async function submitCareRequest(
 
   if (phase4Config.matchingEngineEnabled) {
     try {
-      const { runCareWorkerMatch } = await import("@/lib/matching/matching-service");
+      const { runCareWorkerMatch } =
+        await import("@/lib/matching/matching-service");
       const result = await runCareWorkerMatch(careRequestId, actorUserId);
       if (result && "skipped" in result && result.skipped) {
         matchingSkipped = true;
@@ -150,7 +163,7 @@ export async function submitCareRequest(
 export async function assignCareRequestProvider(
   careRequestId: string,
   organisationId: string,
-  adminUserId: string
+  adminUserId: string,
 ) {
   await assertProviderReadyToServe(organisationId);
 
@@ -194,7 +207,7 @@ export async function assignCareRequestProvider(
 export async function providerAcceptCareRequest(
   careRequestId: string,
   actorUserId: string,
-  actorOrganisationIds?: string[]
+  actorOrganisationIds?: string[],
 ) {
   const existing = await prisma.careRequest.findUnique({
     where: { id: careRequestId },
@@ -214,9 +227,8 @@ export async function providerAcceptCareRequest(
   });
 
   if (existing.assignedOrganisationId) {
-    const { createCareBookingFromRequest } = await import(
-      "@/lib/care/care-booking-service"
-    );
+    const { createCareBookingFromRequest } =
+      await import("@/lib/care/care-booking-service");
     await createCareBookingFromRequest({
       careRequestId,
       organisationId: existing.assignedOrganisationId,
@@ -246,7 +258,7 @@ export async function providerAcceptCareRequest(
     request.participantId,
     "booking",
     "Care request confirmed",
-    "Your care provider has accepted your request."
+    "Your care provider has accepted your request.",
   );
 
   return request;

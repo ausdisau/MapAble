@@ -1,0 +1,131 @@
+name: Web CI
+
+# Run on every PR so application, API, library, schema, test and root workflow
+# changes all produce the same required check; no path-filter blind spots.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: apps/web
+
+jobs:
+  verify:
+    name: Web quality, tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mapable_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HUSKY: "0"
+      NODE_OPTIONS: --max-old-space-size=6144
+      MAPABLE_BUILD_HEAP_MB: "6144"
+      # Synthetic credentials for the disposable runner database and localhost.
+      NEXTAUTH_SECRET: ci-nextauth-secret-not-for-production-use-32chars
+      NEXTAUTH_URL: http://localhost:3000
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mapable_ci?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/mapable_ci?schema=public
+
+    steps:
+      - name: Check out the full comparison history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Resolve a real comparison commit
+        env:
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          base="$EVENT_BASE_SHA"
+          # Manual runs and first pushes compare with the checked-out first parent.
+          # Missing history fails here rather than disabling change-based gates.
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+            base="$(git rev-parse --verify 'HEAD^')"
+          fi
+          base="$(git rev-parse --verify --end-of-options "${base}^{commit}")"
+          git merge-base "$base" HEAD > /dev/null
+          printf 'BASE_SHA=%s\n' "$base" >> "$GITHUB_ENV"
+
+      - name: Test gate coverage in isolated Git fixtures
+        run: node --test tests/ci/monorepo-gates.test.mjs
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate and generate the Prisma client
+        run: |
+          pnpm exec prisma validate
+          pnpm exec prisma generate
+
+      - name: Package and domain boundaries
+        run: |
+          pnpm check:package-boundaries
+          pnpm ci:domain-ownership
+
+      - name: Feature and release evidence gates
+        run: |
+          pnpm ci:feature-dependencies
+          pnpm ci:merge-train-integrity
+          pnpm ci:readiness-evidence
+          pnpm ci:controlled-pilot-baseline
+          pnpm ci:production-claims
+
+      - name: Type-check
+        run: pnpm type-check
+
+      - name: Check formatting
+        run: |
+          pnpm format:check
+          pnpm exec prettier --check "../../.github/workflows/web-*.yml" "tests/ci/monorepo-gates.test.mjs"
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Apply the schema to the disposable test database
+        # Schema push is confined to this job's localhost Postgres service.
+        # The separate Web migrations workflow also requires migrate-from-zero.
+        run: pnpm exec prisma db push --accept-data-loss --skip-generate
+
+      - name: Unit and integration tests
+        # Includes tests/security and billing policy contract tests.
+        run: pnpm test
+
+      - name: Production build
+        run: pnpm build

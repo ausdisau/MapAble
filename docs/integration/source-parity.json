@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "assessmentDate": "2026-12-09",
+  "canonicalRepository": "ausdisau/MapAble",
+  "canonicalBase": "4b8e848d8dae958e925cc46a158ac3485988ec53",
+  "standaloneRepository": "ausdisau/mapableau-new",
+  "standaloneMainInspected": "eb041a9fc9421d1e9cfc105e239bd58f7440016c",
+  "fullStandaloneParity": false,
+  "selectedImports": [
+    {
+      "source": "ausdisau/MapAble#50",
+      "sha": "0df1de3c8a55e0995349aa9f9c990d5bf7cabdd0",
+      "status": "ported_with_clear_location_regression_fix",
+      "adaptations": [
+        "clear location state and error with the other discovery filters",
+        "remove unsupported fields from canonical Provider test fixtures",
+        "apply canonical formatting"
+      ],
+      "paths": [
+        "apps/web/app/care/page.tsx",
+        "apps/web/app/employment/page.tsx",
+        "apps/web/app/provider-finder/ProviderFinderClient.tsx",
+        "apps/web/components/providers/ProviderDirectory.tsx",
+        "apps/web/tests/care-employment-handoffs.test.tsx"
+      ]
+    }
+  ],
+  "preservedBoundaries": [
+    "canonical mobile authorization, token and current-user implementations",
+    "independent web and mobile dependency roots",
+    "CareRequest and AuditEvent ownership",
+    "existing database schema and migration history",
+    "BillingInvoice, Transport and messaging ownership"
+  ],
+  "deferredCandidates": [
+    {
+      "source": "ausdisau/mapableau-new#765",
+      "sha": "391c354f08a6aed4cc57c6ce182a6096fa71e08a",
+      "gate": "repair CI and geography/evidence validation; subordinate opening reservations to one Care commitment owner"
+    },
+    {
+      "source": "ausdisau/mapableau-new#774",
+      "sha": "0c94ddecc6bbf11b173efefdc3625930c71773a1",
+      "gate": "participant permissions, exact authority, required credential checks, explicit tenancy, durable events and real database concurrency"
+    },
+    {
+      "source": "ausdisau/mapableau-new#766",
+      "sha": "1eddc6bcdbb653761d0e0868bc7d94c3f4102f71",
+      "gate": "reconcile deployed login intent with canonical native authentication before production source cutover"
+    }
+  ],
+  "newSlice": {
+    "entry": "/local",
+    "query": "/api/local/search",
+    "command": "/api/local/requests",
+    "owner": "apps/web/lib/care/local-request-service.ts",
+    "persistedAggregate": "CareRequest",
+    "initialState": "draft",
+    "defaultEnabled": false,
+    "newDatabaseMigrations": []
+  }
+}

@@ -5,11 +5,11 @@
  * - reject db push references in production runbooks
  * - when BASE_SHA is set, reject edits to historical migration.sql bodies
  */
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-const ROOT = process.cwd();
+const ROOT = path.resolve(path.dirname(process.argv[1]!), "../..");
 const MIGRATIONS_DIR = path.join(ROOT, "prisma", "migrations");
 
 const PRODUCTION_RUNBOOK_GLOBS = [
@@ -105,96 +105,94 @@ function loadAllowedRepairs(): Set<string> {
     "allowed-migration-repairs.json",
   );
   if (!fs.existsSync(allowPath)) return new Set();
-  try {
-    const raw = JSON.parse(fs.readFileSync(allowPath, "utf8")) as {
-      repairs?: Array<{ path: string }>;
-    };
-    return new Set((raw.repairs ?? []).map((r) => r.path.replace(/\\/g, "/")));
-  } catch {
-    return new Set();
+  const raw = JSON.parse(fs.readFileSync(allowPath, "utf8")) as {
+    repairs?: Array<{ path: string }>;
+  };
+  return new Set((raw.repairs ?? []).map((r) => r.path.replace(/\\/g, "/")));
+}
+
+function git(args: string[]): string {
+  return execFileSync("git", args, {
+    cwd: ROOT,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 20 * 1024 * 1024,
+  });
+}
+
+function comparisonBase(): string | null {
+  const base =
+    process.env.BASE_SHA ||
+    process.env.GITHUB_BASE_SHA ||
+    process.env.GITHUB_EVENT_BEFORE;
+  if (!base || /^0+$/.test(base)) {
+    if (
+      process.env.GITHUB_ACTIONS === "true" ||
+      (process.env.CI && process.env.CI !== "false" && process.env.CI !== "0")
+    ) {
+      throw new Error(
+        "BASE_SHA is required in CI; provide a fetched comparison commit (not an all-zero push SHA).",
+      );
+    }
+    return null;
   }
+  return git([
+    "rev-parse",
+    "--verify",
+    "--end-of-options",
+    `${base}^{commit}`,
+  ]).trim();
 }
 
 function checkHistoricalMigrationEdits(): string[] {
-  const base = process.env.BASE_SHA || process.env.GITHUB_BASE_SHA;
+  const base = comparisonBase();
   if (!base) {
     console.log(
-      "SKIP historical edit check: BASE_SHA / GITHUB_BASE_SHA not set",
+      "Local structural check only: set BASE_SHA to check migration history",
     );
     return [];
   }
 
   const allowed = loadAllowedRepairs();
   const errors: string[] = [];
-  try {
-    const diff = execSync(
-      `git diff --name-only ${base}...HEAD -- prisma/migrations`,
-      { encoding: "utf8" },
-    )
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
+  // --relative makes both the allowlist and subsequent path checks application-
+  // relative in a monorepo. Read rename pairs in one diff so a renamed historical
+  // migration cannot masquerade as a brand-new migration when checked alone.
+  const changes = git([
+    "diff",
+    "--relative",
+    "--no-ext-diff",
+    "--name-status",
+    "--find-renames",
+    "-z",
+    `${base}...HEAD`,
+    "--",
+    "prisma/migrations",
+  ])
+    .split("\0")
+    .filter(Boolean);
 
-    for (const file of diff) {
-      if (!file.endsWith("migration.sql")) continue;
-      const normalized = file.replace(/\\/g, "/");
-      if (allowed.has(normalized)) {
-        console.log(`ALLOW listed historical repair: ${normalized}`);
-        continue;
-      }
-      // Renames of folders are OK if SQL content unchanged; detect content edits
-      try {
-        const contentDiff = execSync(`git diff ${base}...HEAD -- ${file}`, {
-          encoding: "utf8",
-        });
-        // If file is new under a renamed path, compare is empty against old — allow rename-only
-        if (!contentDiff.trim()) continue;
-        // Allow brand-new migrations (Added files under new timestamp)
-        const status = execSync(
-          `git diff --name-status ${base}...HEAD -- ${file}`,
-          {
-            encoding: "utf8",
-          },
-        ).trim();
-        if (status.startsWith("A")) continue;
-        if (status.startsWith("R")) {
-          // rename: ensure patch has no line changes beyond rename
-          const patch = execSync(`git diff -M ${base}...HEAD -- ${file}`, {
-            encoding: "utf8",
-          });
-          if (
-            /^\+[^+]|^-[^-]/m.test(
-              patch.replace(/^diff.*\n|^index.*\n|^---.*\n|^\+\+\+.*\n/gm, ""),
-            )
-          ) {
-            // If only rename, git often shows rename with similarity; reject body edits
-            if (patch.includes("\n+") || patch.includes("\n-")) {
-              const bodyLines = patch
-                .split("\n")
-                .filter(
-                  (l) =>
-                    (l.startsWith("+") || l.startsWith("-")) &&
-                    !l.startsWith("+++") &&
-                    !l.startsWith("---"),
-                );
-              if (bodyLines.length > 0) {
-                errors.push(`Historical migration SQL edited: ${file}`);
-              }
-            }
-          }
-          continue;
-        }
-        if (status.startsWith("M")) {
-          errors.push(`Historical migration SQL modified: ${file}`);
-        }
-      } catch {
-        // file may be rename target; ignore
-      }
+  for (let i = 0; i < changes.length; ) {
+    const status = changes[i++]!;
+    const original = changes[i++];
+    const target = status.startsWith("R") ? changes[i++] : original;
+    if (!original || !target) {
+      throw new Error("Incomplete migration name-status diff");
     }
-  } catch (err) {
-    console.warn(
-      "WARN: could not compute migration diff against BASE_SHA:",
-      err instanceof Error ? err.message : err,
+    if (
+      !original.endsWith("migration.sql") &&
+      !target.endsWith("migration.sql")
+    ) {
+      continue;
+    }
+    if (allowed.has(target)) {
+      console.log(`ALLOW listed historical repair: ${target}`);
+      continue;
+    }
+    if (status === "A") continue;
+    if (status === "R100" && target.endsWith("migration.sql")) continue;
+    errors.push(
+      `Historical migration SQL changed (${status}): ${original}${target !== original ? ` -> ${target}` : ""}`,
     );
   }
   return errors;
@@ -219,4 +217,12 @@ function main(): void {
   );
 }
 
-main();
+try {
+  main();
+} catch (error) {
+  console.error(
+    "Migration integrity check FAILED:",
+    error instanceof Error ? error.message : error,
+  );
+  process.exit(1);
+}
