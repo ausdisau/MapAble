@@ -1,0 +1,93 @@
+// FraudGuard uses logical references to existing workspace, invoice and user IDs.
+// Authorisation and invoice ownership must be checked by the service before a write.
+// Its SQL migration is independently deployable to the isolated synthetic database.
+// No row-level-security claim is made: this slice uses explicit tenant/organisation
+// filters, composite foreign keys and scoped uniqueness constraints.
+
+model FraudGuardCase {
+  id                String   @id @default(cuid())
+  tenantId          String
+  organisationId    String
+  invoiceId         String
+  participantId     String
+  inputDigest       String
+  invoiceVersion    Int
+  invoiceTotalCents Int
+  currency          String   @default("AUD")
+  rulesVersion      String
+  status            String   @default("open")
+  version           Int      @default(1)
+  findingsJson      Json
+  // Allowlisted financial values and evidence IDs only, never a full care record.
+  snapshotJson      Json
+  createdById       String
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  events FraudGuardCaseEvent[]
+
+  @@unique([tenantId, organisationId, invoiceId, inputDigest], map: "fraudguard_cases_assessment_key")
+  @@unique([tenantId, organisationId, id], map: "fraudguard_cases_scope_id_key")
+  @@index([tenantId, organisationId, status], map: "fraudguard_cases_scope_status_idx")
+  @@index([tenantId, organisationId, participantId], map: "fraudguard_cases_scope_participant_idx")
+  @@map("fraudguard_cases")
+}
+
+model FraudGuardCaseEvent {
+  id             String   @id @default(cuid())
+  tenantId       String
+  organisationId String
+  caseId         String
+  version        Int
+  kind           String
+  actorUserId    String
+  payloadJson    Json
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  case FraudGuardCase @relation(fields: [tenantId, organisationId, caseId], references: [tenantId, organisationId, id], onDelete: Restrict, onUpdate: Restrict, map: "fraudguard_case_events_scope_case_fkey")
+
+  @@unique([tenantId, organisationId, caseId, version], map: "fraudguard_case_events_version_key")
+  @@index([tenantId, organisationId, caseId, createdAt], map: "fraudguard_case_events_scope_created_idx")
+  @@map("fraudguard_case_events")
+}
+
+model FraudGuardReviewerGrant {
+  id              String    @id @default(cuid())
+  tenantId        String
+  organisationId  String
+  userId          String
+  grantedByUserId String
+  reason          String
+  expiresAt       DateTime  @db.Timestamptz(3)
+  revokedAt       DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@unique([tenantId, organisationId, userId], map: "fraudguard_reviewer_grants_scope_user_key")
+  @@index([tenantId, organisationId, expiresAt], map: "fraudguard_reviewer_grants_scope_expiry_idx")
+  @@map("fraudguard_reviewer_grants")
+}
+
+model FraudGuardPaymentEvent {
+  id               String   @id @default(cuid())
+  tenantId         String
+  organisationId   String
+  source           String
+  environment      String   @default("sandbox")
+  accountId        String
+  externalEventId  String
+  externalObjectId String
+  eventType        String
+  occurredAt       DateTime @db.Timestamptz(3)
+  amountMinor      Int?
+  currency         String?
+  paymentStatus    String?
+  rawPayloadHash   String
+  verification     String   @default("provider_signature")
+  receivedAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  // Deliberately global: replaying one provider event under another tenant must
+  // conflict instead of silently assigning the same payment to a second tenant.
+  @@unique([source, environment, accountId, externalEventId], map: "fraudguard_payment_events_identity_key")
+  @@index([tenantId, organisationId, occurredAt], map: "fraudguard_payment_events_scope_time_idx")
+  @@map("fraudguard_payment_events")
+}

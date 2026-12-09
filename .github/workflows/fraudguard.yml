@@ -1,0 +1,78 @@
+name: FraudGuard review integrity
+
+on:
+  pull_request:
+    paths:
+      - "apps/web/lib/fraudguard/**"
+      - "apps/web/app/api/fraudguard/**"
+      - "apps/web/app/fraudguard/**"
+      - "apps/web/components/fraudguard/**"
+      - "apps/web/tests/fraudguard/**"
+      - "apps/web/prisma/fraudguard.prisma"
+      - "apps/web/prisma/migrations/20261209053000_fraudguard_foundation/**"
+      - "apps/web/app/billing/layout.tsx"
+      - ".github/workflows/fraudguard.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fraudguard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/web
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fraudguard_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/fraudguard_test
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/fraudguard_test
+      MAPABLE_FRAUDGUARD_MODE: "off"
+      MAPABLE_FRAUDGUARD_PAYMENT_OBSERVATION_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Validate and generate Prisma
+        run: |
+          pnpm exec prisma validate
+          pnpm exec prisma generate
+      - name: Type check web application
+        run: pnpm type-check
+      - name: Lint changed runtime and tests
+        env:
+          ESLINT_CI_LIGHT: "1"
+        run: pnpm exec eslint lib/fraudguard app/api/fraudguard app/fraudguard components/fraudguard tests/fraudguard --ext .ts,.tsx --max-warnings 0
+      - name: Test rights, access, invoice evidence and payment boundaries
+        run: pnpm exec vitest run tests/fraudguard tests/billing-idor.test.ts
+      - name: Apply additive tables to empty test database
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/migrations/20261209053000_fraudguard_foundation/migration.sql
+      - name: Test real Postgres constraints with rolled-back synthetic fixtures
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/fraudguard/database-constraints.sql
