@@ -17,13 +17,13 @@ export default function LocalPage() {
   if (!config.enabled) notFound();
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-10">
+    <main id="main-content" className="mx-auto max-w-5xl space-y-8 px-4 py-10">
       <CorePageHeader
         eyebrow="MapAble Local"
         title="Find support in your town or suburb"
         description="Explore services that list your area. You choose what to ask for and review the details at your own pace."
       />
       <LocalDiscovery requestsEnabled={config.requestsEnabled} />
-    </div>
+    </main>
   );
 }

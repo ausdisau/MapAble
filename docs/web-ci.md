@@ -41,6 +41,16 @@ not prove migration history. Neither database command points to an external
 environment. No workflow deploys, provisions a hosted resource, publishes a
 package, or changes deployed application feature flags.
 
+The accessibility job enables Local only for one synthetic, explicitly approved
+offering. Its optional seed rejects non-loopback database hosts and database names
+other than `mapable_a11y` before any seed writes. The participant browser journey
+uses real search and save APIs, checks keyboard focus and axe results, reopens the
+persisted Care draft, and denies another account access. It also sends two
+concurrent saves with one idempotency key and requires one creation and one replay
+with the same request ID; changed input under that key must return a conflict.
+There are no intercepted or mocked requests in this acceptance path. Production
+Local defaults remain disabled.
+
 Dependency audit failures, unavailable comparison history, migration errors and
 existing test failures stay failures. The security workflow retains the current
 reviewed, expiring dependency advisory exception mechanism; this change adds no

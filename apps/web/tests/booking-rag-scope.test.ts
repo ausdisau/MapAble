@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/api/phase3-scope", () => ({
+vi.mock("@/lib/api/organisation-scope", () => ({
   getUserOrganisationIds: vi.fn().mockResolvedValue([]),
 }));
 
+import { getUserOrganisationIds } from "@/lib/api/organisation-scope";
 import type { CurrentUser } from "@/lib/auth/current-user";
 import {
   canViewSensitiveBookingFields,
@@ -29,6 +30,7 @@ describe("booking RAG scope", () => {
     const user = makeUser();
     const scope = await buildBookingRAGScope(user);
 
+    expect(getUserOrganisationIds).toHaveBeenCalledWith(user.id);
     expect(scope.isAdmin).toBe(false);
     expect(scope.participantId).toBe("user-participant");
     expect(scope.organisationIds).toBeUndefined();
