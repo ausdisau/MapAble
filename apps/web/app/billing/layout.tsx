@@ -8,6 +8,7 @@ import { AuthenticatedRoleAppShell } from "@/components/layout/AuthenticatedRole
 import { requireAuth } from "@/lib/auth/guards";
 import { canAccessBillingCentre } from "@/lib/billing/permissions";
 import { mapableRoleNavBarClass } from "@/lib/brand/styles";
+import { fraudGuardMode } from "@/lib/fraudguard/config";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,14 @@ function BillingSecondaryNav() {
           >
             Dashboard
           </Link>
+          {fraudGuardMode() === "advisory" ? (
+            <Link
+              href="/fraudguard"
+              className="text-sm font-bold text-slate-600 hover:text-[#005B7F] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#F8C51C]/40"
+            >
+              Payment protection
+            </Link>
+          ) : null}
         </nav>
       </div>
     </div>
