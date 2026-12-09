@@ -1,0 +1,105 @@
+name: Web accessibility
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-accessibility-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: apps/web
+
+jobs:
+  accessibility:
+    name: Web public and authenticated accessibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mapable_a11y
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HUSKY: "0"
+      NODE_OPTIONS: --max-old-space-size=6144
+      MAPABLE_BUILD_HEAP_MB: "6144"
+      NEXTAUTH_SECRET: ci-nextauth-secret-not-for-production-use-32chars
+      NEXTAUTH_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mapable_a11y?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/mapable_a11y?schema=public
+      TWILIO_2FA_ENABLED: "false"
+      A11Y_SKIP_AUTH_ROUTES: "0"
+      NEXT_PUBLIC_MAPABLE_FIRST_PARTY_A11Y_PANEL: "true"
+      # Local is enabled only for this disposable Postgres/browser fixture.
+      MAPABLE_A11Y_LOCAL_FIXTURE: "true"
+      MAPABLE_LOCAL_ENABLED: "true"
+      MAPABLE_LOCAL_REQUESTS_ENABLED: "true"
+      MAPABLE_LOCAL_PUBLIC_OFFERING_IDS: a11y-local-community-offering
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate the Prisma client
+        run: pnpm exec prisma generate
+
+      - name: Apply the schema to disposable Postgres
+        run: pnpm exec prisma db push --accept-data-loss --skip-generate
+
+      - name: Seed synthetic accessibility users and Local offering
+        run: pnpm exec tsx prisma/seed-a11y-pilot.ts
+
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Build the web application
+        run: pnpm build
+
+      - name: Run public and authenticated axe acceptance tests
+        env:
+          PLAYWRIGHT_WEB_SERVER: pnpm start
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+        run: pnpm test:a11y
+
+      - name: Preserve browser test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-accessibility-results
+          path: apps/web/test-results/
+          retention-days: 7

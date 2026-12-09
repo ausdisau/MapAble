@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
 
 import { CareListCard } from "@/components/care/CareListCard";
 import { CorePageHeader } from "@/components/core/CorePageHeader";
 import { Button } from "@/components/ui/button";
-import { requirePermission } from "@/lib/auth/guards";
+import { getCurrentUser } from "@/lib/auth/current-user";
+import { hasPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/prisma";
 
 const PENDING_REQUEST_STATUSES = [
@@ -14,8 +16,15 @@ const PENDING_REQUEST_STATUSES = [
 ] as const;
 
 export default async function CareBookingsPage() {
-  const user = await requirePermission("care:read:self");
-  const [bookings, pendingRequests] = await Promise.all([
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?callbackUrl=%2Fcare%2Fbookings");
+  if (
+    ![user.primaryRole, ...user.roles].some((role) =>
+      hasPermission(role, "care:read:self"),
+    )
+  )
+    notFound();
+  const [bookings, pendingRequests, drafts] = await Promise.all([
     prisma.careBooking.findMany({
       where: { participantId: user.id },
       orderBy: { createdAt: "desc" },
@@ -35,11 +44,17 @@ export default async function CareBookingsPage() {
         assignedOrganisation: { select: { name: true } },
       },
     }),
+    prisma.careRequest.findMany({
+      where: { participantId: user.id, status: "draft", careBooking: null },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { id: true, title: true, status: true },
+    }),
   ]);
 
   const pendingWithoutBooking = pendingRequests.filter(
     (request) =>
-      !bookings.some((booking) => booking.careRequestId === request.id)
+      !bookings.some((booking) => booking.careRequestId === request.id),
   );
 
   return (
@@ -54,6 +69,30 @@ export default async function CareBookingsPage() {
       <Button asChild variant="outline" size="default">
         <Link href="/care/request">New support request</Link>
       </Button>
+
+      {drafts.length > 0 ? (
+        <section className="space-y-3" aria-labelledby="care-drafts-heading">
+          <h2 id="care-drafts-heading" className="text-lg font-semibold">
+            Saved drafts
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Review your most recent saved support details before continuing.
+          </p>
+          <ul className="space-y-3">
+            {drafts.map((request) => (
+              <li key={request.id}>
+                <CareListCard
+                  href={`/care/requests/${request.id}`}
+                  title={request.title}
+                  subtitle="Saved Care request"
+                  status={request.status}
+                  meta="Review your saved support details"
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {pendingWithoutBooking.length > 0 ? (
         <section className="space-y-3">
@@ -94,7 +133,9 @@ export default async function CareBookingsPage() {
               />
             </li>
           ))}
-          {bookings.length === 0 && pendingWithoutBooking.length === 0 ? (
+          {bookings.length === 0 &&
+          pendingWithoutBooking.length === 0 &&
+          drafts.length === 0 ? (
             <li className="rounded-xl border border-dashed border-border/70 bg-muted/20 p-6 text-center text-sm text-muted-foreground">
               No bookings yet.{" "}
               <Link

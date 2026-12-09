@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -17,7 +17,6 @@ vi.mock("@/lib/audit/audit-event-service", () => ({
   createAuditEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { createAuditEvent } from "@/lib/audit/audit-event-service";
 import {
   AccessGraphError,
   createAccessObservation,
@@ -25,13 +24,22 @@ import {
   listAccessObservations,
   serializeObservationRow,
 } from "@/lib/access/infrastructure/observation-service";
+import { createAuditEvent } from "@/lib/audit/audit-event-service";
 import { prisma } from "@/lib/prisma";
 
 describe("Access Graph observation service (E01 G3)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // These fixtures describe the week of 12 August; their intended freshness
+    // must not depend on the calendar date when the suite happens to run.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-12T10:00:00.000Z"));
     process.env.MAPABLE_ACCESS_INFRASTRUCTURE_ENABLED = "true";
     process.env.MAPABLE_ACCESS_GRAPH_ENABLED = "true";
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("returns 404-style error when graph flags are off", async () => {

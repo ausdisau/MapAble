@@ -50,7 +50,6 @@ import { interpretSearchQueryClient } from "@/lib/search/interpreter-client";
 import { mapOutletsToProviders } from "./outletToProvider";
 import { type Provider } from "./providers";
 
-
 const MapLibreMap = dynamic(
   () =>
     import("@/components/map/MapLibreMap").then((m) => ({
@@ -143,7 +142,9 @@ export default function ProviderFinderClient({
   const [userLocation, setUserLocation] = useState<UserPosition | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
+  const [selectedProvider, setSelectedProvider] = useState<Provider | null>(
+    null,
+  );
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [interpretNote, setInterpretNote] = useState<string | null>(null);
   const [searchInterpreting, setSearchInterpreting] = useState(false);
@@ -157,6 +158,46 @@ export default function ProviderFinderClient({
   const mapSource = getProviderFinderMapSourceClient();
   const pageSize = 12;
 
+  const replaceFinderParams = (mutate: (params: URLSearchParams) => void) => {
+    const params = new URLSearchParams(searchParams.toString());
+    mutate(params);
+    const qs = params.toString();
+    router.replace(qs ? `/provider-finder?${qs}` : "/provider-finder");
+  };
+
+  const clearSupportFilter = () => {
+    setSupportType("all");
+    setPage(1);
+    replaceFinderParams((params) => {
+      params.delete("area");
+      params.delete("supportType");
+    });
+  };
+
+  const clearAllResultFilters = () => {
+    setSupportType("all");
+    setAccessNeeds([]);
+    setFunding("all");
+    setQuery("");
+    setLocation("");
+    setUserLocation(null);
+    setLocationError(null);
+    setProviderName("");
+    setServiceQuery("");
+    setAccessQuery("");
+    setPage(1);
+    replaceFinderParams((params) => {
+      params.delete("area");
+      params.delete("supportType");
+      params.delete("q");
+      params.delete("location");
+      params.delete("access");
+      params.delete("service");
+      params.delete("provider");
+      params.delete("accessNeeds");
+    });
+  };
+
   useEffect(() => {
     const area = searchParams.get("area");
     if (area === "Places") {
@@ -164,7 +205,9 @@ export default function ProviderFinderClient({
       params.delete("area");
       const qs = params.toString();
       router.replace(
-        qs ? `${supportAreaLandingRoutes.Places}?${qs}` : supportAreaLandingRoutes.Places,
+        qs
+          ? `${supportAreaLandingRoutes.Places}?${qs}`
+          : supportAreaLandingRoutes.Places,
       );
       return;
     }
@@ -181,6 +224,8 @@ export default function ProviderFinderClient({
     if (areaSupportType && !support) {
       setSupportType(areaSupportType);
       setSearchSubmitted(true);
+    } else if (!area && !support) {
+      setSupportType("all");
     }
 
     if (q) {
@@ -419,13 +464,7 @@ export default function ProviderFinderClient({
     }
 
     return list.slice(0, MAP_PIN_LIMIT);
-  }, [
-    searchSubmitted,
-    mapSource,
-    ndisMapPins,
-    outletMapPins,
-    userLocation,
-  ]);
+  }, [searchSubmitted, mapSource, ndisMapPins, outletMapPins, userLocation]);
 
   useEffect(() => {
     if (page !== currentPage) setPage(currentPage);
@@ -479,12 +518,7 @@ export default function ProviderFinderClient({
     try {
       const combined =
         query.trim() ||
-        [
-          serviceQuery,
-          accessQuery,
-          location,
-          providerName,
-        ]
+        [serviceQuery, accessQuery, location, providerName]
           .filter(Boolean)
           .join(" ");
 
@@ -707,8 +741,32 @@ export default function ProviderFinderClient({
               {compareIds.length > 0 ? (
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Bookmark className="h-4 w-4 text-primary" aria-hidden />
-                  {compareIds.length} provider{compareIds.length === 1 ? "" : "s"}{" "}
-                  selected to compare
+                  {compareIds.length} provider
+                  {compareIds.length === 1 ? "" : "s"} selected to compare
+                </p>
+              ) : null}
+
+              {supportType !== "all" ? (
+                <p
+                  role="status"
+                  className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm"
+                  data-testid="active-support-filter"
+                  data-support-type={supportType}
+                >
+                  Active support filter:{" "}
+                  <strong>
+                    {SUPPORT_TYPES.find((type) => type.id === supportType)
+                      ?.label ?? supportType}
+                  </strong>
+                  . Results are narrowed on the imported directory after it
+                  loads.
+                  <button
+                    type="button"
+                    className="ml-2 inline-flex min-h-11 items-center rounded-md border border-input bg-background px-3 text-sm font-medium underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={clearSupportFilter}
+                  >
+                    Clear support filter
+                  </button>
                 </p>
               ) : null}
 
@@ -725,11 +783,34 @@ export default function ProviderFinderClient({
                 }
                 list={
                   total === 0 ? (
-                    <Card variant="outlined" className="p-8 text-center">
-                      <h3 className="text-lg font-semibold">No providers found</h3>
+                    <Card
+                      variant="outlined"
+                      className="p-8 text-center"
+                      data-testid="provider-finder-empty-state"
+                    >
+                      <h3 className="text-lg font-semibold">
+                        No providers found
+                      </h3>
                       <p className="mt-2 text-sm text-muted-foreground">
-                        Try broadening your search or removing a filter.
+                        {supportType !== "all"
+                          ? `No matches for ${SUPPORT_TYPES.find((type) => type.id === supportType)?.label ?? supportType}. Try clearing the support filter, broadening your search, or asking for help.`
+                          : "Try broadening your search or removing a filter."}
                       </p>
+                      <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={clearAllResultFilters}
+                        >
+                          Refine search — clear filters
+                        </Button>
+                        <a
+                          href="/contact"
+                          className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          Ask for human help
+                        </a>
+                      </div>
                     </Card>
                   ) : (
                     <ul className="space-y-4">
@@ -752,8 +833,8 @@ export default function ProviderFinderClient({
                     {!userLocation && filteredSorted.length > MAP_PIN_LIMIT ? (
                       <Card variant="outlined" className="mb-4 p-4">
                         <p className="text-sm text-muted-foreground">
-                          Set a location or use &quot;Use my location&quot; to see
-                          providers on the map.
+                          Set a location or use &quot;Use my location&quot; to
+                          see providers on the map.
                         </p>
                       </Card>
                     ) : null}

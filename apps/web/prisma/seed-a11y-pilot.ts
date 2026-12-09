@@ -13,6 +13,77 @@ const prisma = new PrismaClient();
 const PASSWORD_HASH =
   "$2b$10$3M5Pn.9r2FhZq.zxdgVhJuX56pWpG7PUViH0931hNLOkDcOM3g/TO";
 
+const LOCAL_FIXTURE_OFFERING_ID = "a11y-local-community-offering";
+
+/** This optional fixture is restricted to the dedicated loopback CI database. */
+function assertDisposableLocalFixtureDatabase(): void {
+  for (const variable of ["DATABASE_URL", "DIRECT_URL"] as const) {
+    let target: URL;
+    try {
+      target = new URL(process.env[variable] ?? "");
+    } catch {
+      throw new Error(
+        "The Local accessibility fixture requires the disposable mapable_a11y database.",
+      );
+    }
+    if (
+      !["postgresql:", "postgres:"].includes(target.protocol) ||
+      !["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) ||
+      target.pathname !== "/mapable_a11y"
+    ) {
+      throw new Error(
+        "The Local accessibility fixture is restricted to loopback mapable_a11y databases.",
+      );
+    }
+  }
+  if (
+    process.env.MAPABLE_LOCAL_ENABLED !== "true" ||
+    process.env.MAPABLE_LOCAL_REQUESTS_ENABLED !== "true" ||
+    process.env.MAPABLE_LOCAL_PUBLIC_OFFERING_IDS !== LOCAL_FIXTURE_OFFERING_ID
+  ) {
+    throw new Error(
+      "Enable only the synthetic Local offering for this accessibility fixture.",
+    );
+  }
+}
+
+async function seedLocalAccessibilityOffering(): Promise<void> {
+  const organisation = await prisma.organisation.upsert({
+    where: { id: "a11y-local-care-org" },
+    create: {
+      id: "a11y-local-care-org",
+      name: "Synthetic Local Care Provider",
+      organisationType: "care_provider",
+      status: "active",
+      verificationStatus: "verified",
+      contactEmail: "local-a11y@mapable.test",
+      ndisRegistrationClaimed: false,
+      serviceRegions: ["Parramatta, NSW"],
+    },
+    update: { status: "active", verificationStatus: "verified" },
+  });
+  const offering = {
+    id: LOCAL_FIXTURE_OFFERING_ID,
+    organisationId: organisation.id,
+    serviceType: "community_access",
+    title: "Synthetic Local community support",
+    description:
+      "Synthetic accessibility test offering. No real service is provided.",
+    serviceAreas: ["Parramatta, NSW"],
+    deliveryModes: ["in_person"],
+    accessibilityFeatures: ["step_free", "accessible_toilet"],
+    communicationCapabilities: ["aac"],
+    status: "active",
+    evidenceExpiresAt: new Date("2099-12-31T00:00:00.000Z"),
+    deletedAt: null,
+  };
+  await prisma.providerServiceOffering.upsert({
+    where: { id: LOCAL_FIXTURE_OFFERING_ID },
+    create: offering,
+    update: offering,
+  });
+}
+
 export const A11Y_PILOT_USERS = {
   participant: {
     email: "participant@mapable.test",
@@ -64,6 +135,9 @@ async function ensureUser(input: {
 }
 
 export async function seedA11yPilot(): Promise<void> {
+  const includeLocalFixture = process.env.MAPABLE_A11Y_LOCAL_FIXTURE === "true";
+  // Fail before any seed writes if the optional Local fixture targets another database.
+  if (includeLocalFixture) assertDisposableLocalFixtureDatabase();
   await seedMapAbleCore();
 
   const providerId = await ensureUser({
@@ -112,6 +186,8 @@ export async function seedA11yPilot(): Promise<void> {
     email: A11Y_PILOT_USERS.admin.email,
     primaryRole: "mapable_admin",
   });
+
+  if (includeLocalFixture) await seedLocalAccessibilityOffering();
 
   console.log(
     "A11y pilot seed ready:",

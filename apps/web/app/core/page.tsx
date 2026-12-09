@@ -2,14 +2,21 @@ import Link from "next/link";
 
 import { CoreHubCard } from "@/components/core/CoreHubCard";
 import { CorePageHeader } from "@/components/core/CorePageHeader";
-import { CORE_HUB_SECTIONS } from "@/lib/platform/core-ui/navigation";
+import { getLocalConfig } from "@/lib/config/local";
+import { getCoreHubSections } from "@/lib/platform/core-ui/navigation";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "MapAble Core",
-  description: "Disability support, transport and public accountability in one platform.",
+  description:
+    "Disability support, transport and public accountability in one platform.",
 };
 
 export default function CoreHubPage() {
+  const sections = getCoreHubSections({
+    localEnabled: getLocalConfig().enabled,
+  });
   return (
     <div className="mx-auto max-w-6xl space-y-12 px-4 py-10">
       <CorePageHeader
@@ -17,7 +24,8 @@ export default function CoreHubPage() {
         centered
         title={
           <>
-            Care, transport & <span className="text-primary">accountability</span>
+            Care, transport &{" "}
+            <span className="text-primary">accountability</span>
           </>
         }
         description="Your control panel for care and scheduled transport trips, plus public transparency and accountability tools. Plain language, accessible design, and consent-aware by default."
@@ -38,9 +46,14 @@ export default function CoreHubPage() {
         </div>
       </CorePageHeader>
 
-      {CORE_HUB_SECTIONS.map((section) => (
-        <section key={section.title} id={section.title === "Public accountability" ? "civic" : undefined}>
-          <h2 className="font-heading text-xl font-semibold">{section.title}</h2>
+      {sections.map((section) => (
+        <section
+          key={section.title}
+          id={section.title === "Public accountability" ? "civic" : undefined}
+        >
+          <h2 className="font-heading text-xl font-semibold">
+            {section.title}
+          </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {section.links.map((link) => (
               <CoreHubCard
