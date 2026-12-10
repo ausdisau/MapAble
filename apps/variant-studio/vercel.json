@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm install --no-audit --no-fund",
+  "outputDirectory": "public",
+  "regions": ["syd1"],
+  "functions": {"api/studio.mjs": {"includeFiles": "lib/index.html"}},
+  "rewrites": [
+    {"source": "/", "destination": "/api/studio"},
+    {"source": "/local", "destination": "/api/studio?view=local"},
+    {"source": "/neighbourhood", "destination": "/api/studio?view=neighbourhood"},
+    {"source": "/api/workspace", "destination": "/api/studio?view=workspace"}
+  ]
+}

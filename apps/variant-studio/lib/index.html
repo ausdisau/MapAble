@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Australian Disability Ltd’s design and delivery workspace for MapAble Local and MapAble Neighbourhood.">
+<meta name="theme-color" content="#17203d">
+<title>MapAble Variant Studio</title>
+<link rel="stylesheet" href="/studio.css">
+<script type="module" src="/studio.mjs"></script>
+</head>
+<body data-variant="overview">
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="#overview">
+      <span class="brandmark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><path d="M5 19V9l5 5 4-5 4 5 5-5v10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 23h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".6"/></svg></span>
+      <span><strong>MapAble</strong><small>Variant Studio</small></span>
+    </a>
+    <nav aria-label="Studio navigation" id="nav"></nav>
+    <div class="side-foot"><span class="org-mark" aria-hidden="true">AD</span><div><strong>Australian Disability Ltd</strong><span>Design workspace</span></div></div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="crumb"><span>Workspace</span><span aria-hidden="true">/</span><strong id="breadcrumb">Overview</strong></div>
+      <div class="top-actions"><span id="sync" class="sync" role="status">Connecting</span><button id="export" class="button outline" type="button" disabled>Export JSON</button></div>
+    </header>
+    <main id="main" tabindex="-1"><p>Loading the design workspace…</p></main>
+    <footer class="main-foot">Australian Disability Ltd · MapAble product planning</footer>
+  </div>
+</div>
+<dialog id="editor" aria-labelledby="edit-heading">
+  <form id="edit-form">
+    <header class="dialog-head"><h2 id="edit-heading">Edit record</h2><button class="button outline" type="button" id="close-edit" aria-label="Close editor">Close</button></header>
+    <div id="fields" class="fields"></div>
+    <p id="form-message" class="error" role="alert"></p>
+    <footer class="dialog-foot"><button class="button outline" type="button" id="cancel-edit">Cancel</button><button class="button primary" id="save-edit" type="submit">Save changes</button></footer>
+  </form>
+</dialog>
+</body>
+</html>
