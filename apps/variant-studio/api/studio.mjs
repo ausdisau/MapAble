@@ -3,11 +3,14 @@ import { Readable } from 'node:stream';
 import { authenticated, sameOrigin, selectedView } from '../lib/http.mjs';
 import { readInput, validDocument } from '../lib/validation.mjs';
 
+import { starter } from '../lib/starter.mjs';
+
 const html = readFileSync(new URL('../lib/index.html', import.meta.url), 'utf8');
 const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 function readSeed() {
-  const bundle = JSON.parse(process.env.STUDIO_SEED || 'null');
+  if (!process.env.STUDIO_SEED) return starter;
+  const bundle = JSON.parse(process.env.STUDIO_SEED);
   return bundle && validDocument(bundle.document, bundle.document) && Array.isArray(bundle.sources)
     ? bundle : undefined;
 }

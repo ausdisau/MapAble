@@ -179,7 +179,8 @@ function integration(){
     <section class="section"><div class="section-head"><h2>Repository and deployment references</h2>${edit('baseline','','Add reference')}</div><div class="log-list">${documentState.baseline.map(row=>`<article class="card baseline"><div class="rowtop"><h3>${esc(row.title)}</h3>${edit('baseline',row.id,'Edit '+row.title)}</div><p class="meta"><time datetime="${esc(row.date)}">${esc(row.date)}</time> · ${safeUrl(row.url)?`<a href="${safeUrl(row.url)}">${esc(row.reference)}</a>`:esc(row.reference)}</p><p class="notes sub">${esc(row.detail)}</p></article>`).join('')}</div></section>`;
 }
 function evidence(){
-  return head('Delivery','Evidence register','Source material for the design records. Read the linked references alongside current GitHub and deployment evidence.')+
+  return head('Delivery','Evidence register','Source material for the design records.')+
+    (!sources.length?'<p>Evidence links are available in the original private Studio.</p>':'')+
     `<div class="source-list two">${sources.map(([title,kind,description,url])=>`<article class="card"><p class="eyebrow">${esc(kind)}</p><h2>${esc(title)}</h2><p class="sub">${esc(description)}</p>${safeUrl(url)?`<a href="${safeUrl(url)}">Open ${esc(title)}</a>`:""}</article>`).join('')}</div>`;
 }
 const pages = {overview,compare,local:()=>brief('local'),neighbourhood:()=>brief('neighbourhood'),workflows,decisions,pilot,integration,sources:evidence};
