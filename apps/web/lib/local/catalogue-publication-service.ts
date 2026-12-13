@@ -977,11 +977,17 @@ function initialDraft(
 ): LocalCatalogueDraftContentV2 {
   // Legacy arrays have no scoped declaration dates. Never invent fresh evidence
   // or combine capabilities across sites when preparing a private editing draft.
+  // Core did not bound serviceType length. An incompatible initial label stays
+  // incomplete for provider correction; the source value is never truncated.
+  const serviceTypeLabel =
+    localCatalogueDraftContentV2Schema.shape.serviceTypeLabel.safeParse(
+      offering.serviceType,
+    );
   return {
     version: 2,
     title: offering.title,
     description: offering.description,
-    serviceTypeLabel: offering.serviceType,
+    serviceTypeLabel: serviceTypeLabel.success ? serviceTypeLabel.data : "",
     coverages: [],
   };
 }

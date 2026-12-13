@@ -8,8 +8,10 @@ vi.mock("@/lib/audit/audit-event-service", () => ({
   createAuditEvent: mocks.audit,
 }));
 import type { LocalCatalogueDraftContentV2 } from "@/lib/local/catalogue-contracts";
+import { localCatalogueDraftContentV2Schema } from "@/lib/local/catalogue-contracts";
 import { buildLocalPublicationPreview } from "@/lib/local/catalogue-publication-policy";
 import {
+  getLocalCatalogueDetail,
   saveLocalCatalogueDraft,
   submitLocalPublication,
   withdrawLocalPublication,
@@ -21,6 +23,9 @@ const now = new Date("2026-12-14T00:00:00.000Z");
 const offering = {
   id: "offering-a",
   organisationId: "org-a",
+  title: "Support",
+  description: "Synthetic support",
+  serviceType: "community_access",
   updatedAt,
   status: "active",
   deletedAt: null,
@@ -109,10 +114,15 @@ function makeTransaction() {
       }),
     providerServiceOffering: {
       findUnique: vi.fn().mockResolvedValue(offering),
+      findFirst: vi.fn().mockResolvedValue(offering),
     },
-    organisation: { findUnique: vi.fn().mockResolvedValue(organisation) },
+    organisation: {
+      findUnique: vi.fn().mockResolvedValue(organisation),
+      findUniqueOrThrow: vi.fn().mockResolvedValue(organisation),
+    },
     localCatalogueEntry: {
       upsert: vi.fn().mockImplementation(async () => state.entry),
+      findUnique: vi.fn().mockImplementation(async () => state.entry),
       findUniqueOrThrow: vi.fn().mockImplementation(async () => state.entry),
       update: vi
         .fn()
@@ -177,6 +187,7 @@ function makeTransaction() {
         ),
     },
     localPublicationGrant: {
+      findFirst: vi.fn().mockResolvedValue(null),
       updateMany: vi.fn().mockResolvedValue({ count: 2 }),
       create: vi
         .fn()
@@ -203,6 +214,7 @@ function makeTransaction() {
     localFeatureAssertion: {
       createMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
+    providerCapabilityEvidence: { findMany: vi.fn().mockResolvedValue([]) },
   };
 }
 function draftInput() {
@@ -245,6 +257,67 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Local publication commands", () => {
+  it("loads an overlong legacy service type as an incomplete private label requiring correction", async () => {
+    const originalServiceType = "s".repeat(101);
+    const legacyOffering = {
+      ...offering,
+      serviceType: originalServiceType,
+    };
+    tx.providerServiceOffering.findFirst.mockResolvedValue(legacyOffering);
+    const detail = await getLocalCatalogueDetail(
+      actor,
+      offering.id,
+      organisation.id,
+    );
+    expect(
+      localCatalogueDraftContentV2Schema.safeParse(detail.content).success,
+    ).toBe(true);
+    expect(
+      localCatalogueDraftContentV2Schema
+        .passthrough()
+        .safeParse(detail.preview.content).success,
+    ).toBe(true);
+    expect(detail.content.serviceTypeLabel).toBe("");
+    expect(detail.preview.valid).toBe(false);
+    expect(detail.preview.errors).toContain("Enter the service type.");
+    expect(legacyOffering.serviceType).toBe(originalServiceType);
+    expect(tx.localCatalogueDraft.upsert).not.toHaveBeenCalled();
+
+    const completeCoverage = {
+      ...detail.content,
+      coverages: content.coverages,
+    };
+    const incomplete = buildLocalPublicationPreview(
+      organisation.name,
+      completeCoverage,
+      now,
+    );
+    expect(incomplete.valid).toBe(false);
+    expect(incomplete.errors).toEqual(["Enter the service type."]);
+    expect(
+      buildLocalPublicationPreview(
+        organisation.name,
+        { ...completeCoverage, serviceTypeLabel: "Community access" },
+        now,
+      ).valid,
+    ).toBe(true);
+  });
+
+  it("preserves a legacy service type at the public label length limit", async () => {
+    const serviceType = "s".repeat(100);
+    tx.providerServiceOffering.findFirst.mockResolvedValue({
+      ...offering,
+      serviceType,
+    });
+    const detail = await getLocalCatalogueDetail(
+      actor,
+      offering.id,
+      organisation.id,
+    );
+    expect(detail.content.serviceTypeLabel).toBe(serviceType);
+    expect(detail.preview.errors).not.toContain("Enter the service type.");
+  });
+
   it("saves partial private editing work without changing public lifecycle version", async () => {
     const input = draftInput();
     input.content = { ...content, title: "", coverages: [] };

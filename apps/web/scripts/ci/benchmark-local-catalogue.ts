@@ -6,6 +6,8 @@
  * MAPABLE_LOCAL_BENCHMARK_COUNT=100000 MAPABLE_LOCAL_BENCHMARK_SCENARIO=dense
  * MAPABLE_LOCAL_BENCHMARK_OUTPUT=/absolute/path/result.json
  * pnpm exec tsx scripts/ci/benchmark-local-catalogue.ts
+ * The dedicated database must set statement_timeout between 1 ms and 15 s
+ * before this process connects. Fixture loading alone has a 120 s local limit.
  */
 import { createHash, randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
@@ -180,7 +182,8 @@ async function seed(
     SET status = 'PUBLISHED', version = 1, "currentDecisionId" = decision.id
     FROM local_publication_decisions AS decision
     WHERE entry."offeringId" = decision."offeringId" AND entry."organisationId" = ${organisationId}`;
-  if (process.env.MAPABLE_LOCAL_BENCHMARK_SKIP_ANALYZE !== "true") await db.$executeRaw`ANALYZE`;
+  if (process.env.MAPABLE_LOCAL_BENCHMARK_SKIP_ANALYZE !== "true")
+    await db.$executeRaw`ANALYZE`;
   const expected: string[] = [];
   for (let i = 1; i <= count && expected.length < 50; i++) {
     if (i % 17 === 0 && (scenario === "dense" || i % 5 === 0)) {
@@ -268,6 +271,18 @@ async function main() {
   });
   process.env.MAPABLE_LOCAL_TOKEN_ACTIVE_KEY_ID = "benchmark";
   try {
+    const timeouts = await db.$queryRaw<Array<{ milliseconds: number }>>`
+      SELECT setting::integer AS milliseconds
+      FROM pg_settings WHERE name = 'statement_timeout'`;
+    if (
+      !timeouts[0] ||
+      timeouts[0].milliseconds < 1 ||
+      timeouts[0].milliseconds > 15000
+    ) {
+      throw new Error(
+        "The dedicated synthetic database must enforce a statement_timeout of at most 15 seconds before connecting.",
+      );
+    }
     const seedStarted = performance.now();
     const fixture = await db.$transaction(
       async (tx) => {
@@ -316,13 +331,26 @@ async function main() {
       return;
     }
     console.log(`BENCH_PROGRESS explained ${count} ${scenario}`);
-    // Warm the query path, then warm all twenty database connections separately.
-    await measure(db, fixture.query, fixture.expected, 1, 3);
+    // Warm the query path, then exercise each pool connection beyond the first
+    // five executions where PostgreSQL can reconsider prepared-statement plans.
+    const serialWarmup = await measure(
+      db,
+      fixture.query,
+      fixture.expected,
+      1,
+      6,
+    );
     const serial = await measure(db, fixture.query, fixture.expected, 1, 20);
     console.log(
       `BENCH_PROGRESS serial ${count} ${scenario} p95=${serial.p95Ms}ms errors=${serial.errors.length}`,
     );
-    await measure(db, fixture.query, fixture.expected, 20, 1);
+    const concurrentWarmup = await measure(
+      db,
+      fixture.query,
+      fixture.expected,
+      20,
+      6,
+    );
     const concurrent = await measure(
       db,
       fixture.query,
@@ -358,6 +386,10 @@ async function main() {
         pageLimit: 50,
         expectedResultCount: fixture.expected.length,
       },
+      warmup: {
+        serial: serialWarmup,
+        concurrent: concurrentWarmup,
+      },
       serial,
       concurrent,
       explain: plan,
@@ -365,6 +397,8 @@ async function main() {
         p95Ms: 750,
         concurrency: 20,
         met:
+          serialWarmup.errors.length === 0 &&
+          concurrentWarmup.errors.length === 0 &&
           concurrent.errors.length === 0 &&
           concurrent.p95Ms !== null &&
           concurrent.p95Ms <= 750,
@@ -385,7 +419,13 @@ async function main() {
         targetMet: output.provisionalWarmServiceTarget.met,
       }),
     );
-    if (serial.errors.length || concurrent.errors.length) process.exitCode = 1;
+    if (
+      serial.errors.length ||
+      concurrent.errors.length ||
+      serialWarmup.errors.length ||
+      concurrentWarmup.errors.length
+    )
+      process.exitCode = 1;
   } finally {
     await db.$disconnect();
   }

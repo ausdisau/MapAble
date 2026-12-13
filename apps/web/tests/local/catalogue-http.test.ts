@@ -28,6 +28,23 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Local catalogue management browser boundary", () => {
+  it.each([false, true])(
+    "does not invoke catalogue work when the cookie session is denied (mutation=%s)",
+    async (mutation) => {
+      mocks.session.mockResolvedValue(new Response(null, { status: 401 }));
+      const work = vi.fn();
+      const incoming = mutation
+        ? request()
+        : new Request("https://mapable.example/api/provider/local-catalogue");
+      const response = await catalogueHttp(incoming, work, mutation);
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({ code: "SESSION_REQUIRED" });
+      expect(mocks.session).toHaveBeenCalledTimes(1);
+      expect(work).not.toHaveBeenCalled();
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    },
+  );
+
   it("binds commands to the cookie actor and forbids caching", async () => {
     const save = vi.fn().mockResolvedValue({ created: true });
     const response = await catalogueHttp(

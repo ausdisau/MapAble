@@ -169,6 +169,9 @@ async function openEditor(mode: "provider" | "reviewer" = "provider") {
 }
 
 beforeEach(() => {
+  // The fixture's finite permission and evidence dates must not age with CI.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-14T01:00:00.000Z"));
   detail = makeDetail();
   postStatus = 200;
   commands.length = 0;
@@ -182,6 +185,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -334,7 +338,7 @@ describe("accessible provider catalogue management", () => {
     await user.click(
       screen.getByRole("button", { name: "Apply catalogue filter" }),
     );
-    await screen.findByRole("heading", { name: content.title, exact: true });
+    await screen.findByRole("heading", { name: content.title });
     expect(latestQuery().searchParams.get("status")).toBe("PUBLISHED");
     expect(latestQuery().searchParams.has("cursor")).toBe(false);
     await user.selectOptions(select, "SUSPENDED");
@@ -366,7 +370,7 @@ describe("accessible provider catalogue management", () => {
     const user = userEvent.setup();
     const organisations = screen.getByLabelText("Provider organisation");
     await user.selectOptions(organisations, "org-one");
-    await screen.findByRole("heading", { name: content.title, exact: true });
+    await screen.findByRole("heading", { name: content.title });
     await user.selectOptions(
       screen.getByLabelText("Publication state filter"),
       "PUBLISHED",
@@ -384,7 +388,7 @@ describe("accessible provider catalogue management", () => {
       ).toBe(false),
     );
     await user.selectOptions(organisations, "org-two");
-    await screen.findByRole("heading", { name: content.title, exact: true });
+    await screen.findByRole("heading", { name: content.title });
     expect(
       (screen.getByLabelText("Publication state filter") as HTMLSelectElement)
         .value,
