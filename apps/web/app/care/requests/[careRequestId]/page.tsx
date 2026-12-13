@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -10,6 +11,10 @@ import { localSearchCriteriaSchema } from "@/lib/local/contracts";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
+
+// A useful tab/screen-reader title without putting private request text in
+// browser history or page metadata.
+export const metadata: Metadata = { title: "Your Care request" };
 
 /** Existing drafts remain readable even when Local discovery/saving is disabled. */
 export default async function CareRequestReviewPage({

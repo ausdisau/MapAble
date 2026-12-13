@@ -150,11 +150,17 @@ describe("persistent catalogue participant interface", () => {
     );
     render(<LocalDiscovery requestsEnabled catalogueMode="persistent" />);
     await search();
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Services for Parramatta" }),
+    );
     expect(screen.getByText("Not confirmed")).toBeTruthy();
     expect(screen.getByText(/Parramatta community setting/)).toBeTruthy();
     expect(screen.getByText(/provider declared/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Next services" }));
     await screen.findByRole("heading", { name: "Second bounded result" });
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Services for Parramatta" }),
+    );
     expect(screen.queryByRole("heading", { name: offering.title })).toBeNull();
     expect(
       within(

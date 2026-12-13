@@ -218,6 +218,11 @@ test.describe("Local catalogue publication accessibility", () => {
     await authorised.focus();
     await page.keyboard.press("Space");
     await expect(submit).toBeEnabled();
+    // Enabled commands must already be fully visible, including immediately
+    // after their permission checkbox changes. Do not wait out a contrast fade.
+    expect(
+      await submit.evaluate((button) => getComputedStyle(button).opacity),
+    ).toBe("1");
     await expectNoSeriousAxe(page, "catalogue exact publication preview");
     const submitted = page.waitForResponse(
       (response) =>
@@ -357,6 +362,14 @@ test.describe("Local catalogue publication accessibility", () => {
       await participant
         .getByRole("link", { name: "View my saved draft", exact: true })
         .click();
+      await expect(participant).toHaveURL(
+        `${origin.origin}/care/requests/${encodeURIComponent(receipt.request.id)}`,
+      );
+      // App Router metadata can arrive during navigation. Require the actual
+      // generic title before the full axe scan; never disable document-title.
+      await expect(participant).toHaveTitle(
+        "Your Care request | MapAble Australia",
+      );
       await expectNoSeriousAxe(
         participant,
         "persistent catalogue private owner draft",

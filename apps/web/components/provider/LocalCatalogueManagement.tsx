@@ -1241,7 +1241,9 @@ export function LocalCatalogueManagement({
   );
 
   return (
-    <div className="min-w-0 space-y-6 break-words [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:text-left">
+    // Enabling a catalogue command must restore full contrast immediately.
+    // The shared button's transition-all would otherwise animate disabled opacity.
+    <div className="min-w-0 space-y-6 break-words [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:text-left [&_button]:transition-none">
       <p>
         {mode === "provider"
           ? "Prepare and save catalogue details privately, review the public preview, then give permission for a specific revision to be reviewed for publication."
@@ -1684,8 +1686,8 @@ export function LocalCatalogueManagement({
                       }}
                     />
                     <p>
-                      Permission must have a finite end date, no more than 12
-                      months away. Feature and area evidence can expire sooner.
+                      Permission must have a finite end date, no more than 365
+                      days away. Feature and area evidence can expire sooner.
                     </p>
                     <label className="flex min-h-11 items-start gap-3 rounded border border-border p-3">
                       <input

@@ -238,6 +238,12 @@ export function LocalDiscovery({
   }, [searchError]);
 
   useEffect(() => {
+    // Focus only after React commits the returned page and attaches its heading.
+    // A frame queued from the fetch continuation can run before that commit.
+    if (results !== null) resultHeading.current?.focus();
+  }, [results]);
+
+  useEffect(() => {
     if (selected) draftHeading.current?.focus();
     else if (restoreResultId.current) {
       (
@@ -321,7 +327,6 @@ export function LocalDiscovery({
       setUnavailableRevisions((previous) =>
         previous.filter((revision) => !refreshedRevisions.has(revision)),
       );
-      requestAnimationFrame(() => resultHeading.current?.focus());
     } catch (error) {
       if (controller.signal.aborted || sequence !== searchSequence.current)
         return;
