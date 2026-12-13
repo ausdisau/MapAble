@@ -54,7 +54,7 @@ export default async function CareRequestReviewPage({
     typeof metadata === "object" &&
     !Array.isArray(metadata) &&
     metadata.source === "mapable_local" &&
-    metadata.version === 1 &&
+    (metadata.version === 1 || metadata.version === 2) &&
     metadata.offering &&
     typeof metadata.offering === "object" &&
     !Array.isArray(metadata.offering)

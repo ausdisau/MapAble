@@ -23,7 +23,14 @@ export default function LocalPage() {
         title="Find support in your town or suburb"
         description="Explore services that list your area. You choose what to ask for and review the details at your own pace."
       />
-      <LocalDiscovery requestsEnabled={config.requestsEnabled} />
+      <LocalDiscovery
+        requestsEnabled={config.requestsEnabled}
+        catalogueMode={
+          config.catalogueMode === "persistent"
+            ? "persistent"
+            : "pilot_allowlist"
+        }
+      />
     </main>
   );
 }

@@ -151,3 +151,113 @@ jobs:
           name: web-migrate-from-zero-log
           path: ${{ runner.temp }}/mapable-migrate-from-zero.log
           retention-days: 7
+
+  local-catalogue:
+    name: Local catalogue upgrade and PostgreSQL acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mapable_local_catalogue_synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HUSKY: "0"
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mapable_local_catalogue_synthetic?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/mapable_local_catalogue_synthetic?schema=public
+      MAPABLE_LOCAL_SYNTHETIC_TESTS: "true"
+      MAPABLE_LOCAL_SYNTHETIC_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mapable_local_catalogue_synthetic?schema=public
+      LOCAL_CATALOGUE_UPGRADE_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mapable_local_catalogue_upgrade_synthetic?schema=public
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: mapable_local_catalogue_synthetic
+    steps:
+      - name: Check out complete comparison history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up pinned pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Resolve and verify the actual base commit
+        env:
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          base="$EVENT_BASE_SHA"
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+            base="$(git rev-parse --verify 'HEAD^')"
+          fi
+          base="$(git rev-parse --verify --end-of-options "${base}^{commit}")"
+          git merge-base --is-ancestor "$base" HEAD
+          printf 'BASE_SHA=%s\n' "$base" >> "$GITHUB_ENV"
+
+      - name: Install frozen web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Ensure PostgreSQL client is available
+        run: |
+          set -euo pipefail
+          if ! command -v psql > /dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+
+      - name: Apply complete history to the synthetic acceptance database
+        run: |
+          set -euo pipefail
+          pnpm exec prisma migrate deploy 2>&1 | tee "$RUNNER_TEMP/local-catalogue-migrate.log"
+          pnpm exec prisma generate
+          pnpm exec prisma validate
+
+      - name: Check custom invariants after complete migration replay
+        run: |
+          set -euo pipefail
+          psql --no-psqlrc --set=ON_ERROR_STOP=1 \
+            --file scripts/ci/local-catalogue-invariants.sql \
+            2>&1 | tee "$RUNNER_TEMP/local-catalogue-invariants.log"
+
+      - name: Rehearse verified base schema upgrade without hiding drift
+        run: pnpm exec tsx scripts/ci/check-local-catalogue-upgrade.ts
+
+      - name: Run real PostgreSQL eligibility, publication and Care concurrency tests
+        run: |
+          set -euo pipefail
+          pnpm exec vitest run --no-file-parallelism \
+            tests/local/catalogue-query.integration.test.ts \
+            tests/local/catalogue-publication.integration.test.ts \
+            tests/local/catalogue-care-concurrency.integration.test.ts \
+            2>&1 | tee "$RUNNER_TEMP/local-catalogue-postgres-tests.log"
+
+      - name: Preserve synthetic migration and acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-catalogue-postgres-evidence
+          path: |
+            ${{ runner.temp }}/local-catalogue-*.log
+            ${{ runner.temp }}/local-catalogue-upgrade-plan.json
+          retention-days: 7

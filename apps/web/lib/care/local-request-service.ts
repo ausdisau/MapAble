@@ -133,6 +133,16 @@ export async function createLocalCareRequest(
       "Sign in with your participant account to save your own draft.",
     );
   }
+  if (
+    rawInput &&
+    typeof rawInput === "object" &&
+    "version" in rawInput &&
+    rawInput.version === 2
+  ) {
+    const { createLocalCareRequestV2 } =
+      await import("@/lib/care/local-request-v2-service");
+    return createLocalCareRequestV2(actor, rawInput);
+  }
   const input = localCareRequestSchema.parse(rawInput);
   const { requestId, requestHash } = commandIdentity(actor.id, input);
 
@@ -143,6 +153,14 @@ export async function createLocalCareRequest(
         select: receiptSelect,
       });
       if (existing) return replay(existing, actor.id, requestHash);
+
+      if (getLocalConfig().catalogueMode === "persistent") {
+        throw new LocalCareRequestError(
+          "REVIEW_REFRESH_REQUIRED",
+          409,
+          "Review the current catalogue details before saving a new draft.",
+        );
+      }
 
       const offering = await getLocalOfferingForRequest(
         {

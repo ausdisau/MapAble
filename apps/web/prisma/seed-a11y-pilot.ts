@@ -47,6 +47,85 @@ function assertDisposableLocalFixtureDatabase(): void {
   }
 }
 
+/** Stage 2 tests accept only loopback CI or an explicitly named isolated Neon database. */
+function assertDisposableLocalCatalogueDatabase(): void {
+  const expected = process.env.MAPABLE_LOCAL_SYNTHETIC_DATABASE_URL;
+  for (const variable of ["DATABASE_URL", "DIRECT_URL"] as const) {
+    let target: URL;
+    try {
+      target = new URL(process.env[variable] ?? "");
+    } catch {
+      throw new Error(
+        "Local catalogue accessibility tests require an explicitly configured disposable database.",
+      );
+    }
+    const postgres = ["postgresql:", "postgres:"].includes(target.protocol);
+    const loopback =
+      ["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) &&
+      target.pathname === "/mapable_a11y";
+    const isolatedNeon =
+      process.env.MAPABLE_LOCAL_SYNTHETIC_TESTS === "true" &&
+      Boolean(expected) &&
+      process.env[variable] === expected &&
+      target.hostname.endsWith(".neon.tech") &&
+      target.pathname === "/mapable_local_catalogue_synthetic";
+    if (!postgres || (!loopback && !isolatedNeon)) {
+      throw new Error(
+        "Refusing Local catalogue fixture outside loopback mapable_a11y or the exact explicit mapable_local_catalogue_synthetic Neon database.",
+      );
+    }
+  }
+  if (process.env.MAPABLE_LOCAL_MANAGEMENT_ENABLED !== "true") {
+    throw new Error(
+      "Enable catalogue management explicitly for its isolated accessibility fixture.",
+    );
+  }
+}
+
+async function seedLocalCatalogueManagementFixture(
+  providerId: string,
+): Promise<void> {
+  const organisationId = "a11y-local-catalogue-org";
+  await prisma.organisation.upsert({
+    where: { id: organisationId },
+    create: {
+      id: organisationId,
+      name: "Synthetic Local Catalogue Provider",
+      organisationType: "care_provider",
+      status: "active",
+      verificationStatus: "verified",
+      contactEmail: "catalogue-a11y@mapable.test",
+      ndisRegistrationClaimed: false,
+    },
+    update: { status: "active", verificationStatus: "verified" },
+  });
+  await prisma.organisationMember.upsert({
+    where: { userId_organisationId: { userId: providerId, organisationId } },
+    create: { userId: providerId, organisationId, role: "provider_admin" },
+    update: { role: "provider_admin" },
+  });
+  const offering = {
+    organisationId,
+    serviceType: "community_access",
+    title: "Synthetic Local catalogue service",
+    description:
+      "Synthetic catalogue accessibility fixture. No real service is provided.",
+    serviceAreas: [],
+    deliveryModes: [],
+    accessibilityFeatures: [],
+    communicationCapabilities: [],
+    status: "active",
+    evidenceExpiresAt: null,
+    deletedAt: null,
+  };
+  await prisma.providerServiceOffering.upsert({
+    where: { id: "a11y-local-catalogue-offering" },
+    create: { id: "a11y-local-catalogue-offering", ...offering },
+    update: offering,
+  });
+  // No permission, approval, evidence dates or publication are inferred here.
+}
+
 async function seedLocalAccessibilityOffering(): Promise<void> {
   const organisation = await prisma.organisation.upsert({
     where: { id: "a11y-local-care-org" },
@@ -136,8 +215,11 @@ async function ensureUser(input: {
 
 export async function seedA11yPilot(): Promise<void> {
   const includeLocalFixture = process.env.MAPABLE_A11Y_LOCAL_FIXTURE === "true";
+  const includeCatalogueFixture =
+    process.env.MAPABLE_A11Y_LOCAL_CATALOGUE_FIXTURE === "true";
   // Fail before any seed writes if the optional Local fixture targets another database.
   if (includeLocalFixture) assertDisposableLocalFixtureDatabase();
+  if (includeCatalogueFixture) assertDisposableLocalCatalogueDatabase();
   await seedMapAbleCore();
 
   const providerId = await ensureUser({
@@ -188,6 +270,8 @@ export async function seedA11yPilot(): Promise<void> {
   });
 
   if (includeLocalFixture) await seedLocalAccessibilityOffering();
+  if (includeCatalogueFixture)
+    await seedLocalCatalogueManagementFixture(providerId);
 
   console.log(
     "A11y pilot seed ready:",
