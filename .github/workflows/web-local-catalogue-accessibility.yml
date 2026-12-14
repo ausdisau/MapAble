@@ -1,0 +1,100 @@
+name: Local catalogue accessibility
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-catalogue-accessibility-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: apps/web
+
+jobs:
+  catalogue-accessibility:
+    name: Synthetic catalogue publication and private Care
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mapable_a11y
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HUSKY: "0"
+      NODE_OPTIONS: --max-old-space-size=6144
+      MAPABLE_BUILD_HEAP_MB: "6144"
+      NEXTAUTH_SECRET: ci-local-catalogue-not-for-production-32chars
+      NEXTAUTH_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mapable_a11y?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/mapable_a11y?schema=public
+      TWILIO_2FA_ENABLED: "false"
+      A11Y_SKIP_AUTH_ROUTES: "0"
+      NEXT_PUBLIC_MAPABLE_FIRST_PARTY_A11Y_PANEL: "true"
+      # These opt-ins apply only to the fresh disposable CI database and local server.
+      MAPABLE_A11Y_LOCAL_CATALOGUE_FIXTURE: "true"
+      MAPABLE_LOCAL_MANAGEMENT_ENABLED: "true"
+      MAPABLE_LOCAL_CATALOGUE_MODE: persistent
+      MAPABLE_LOCAL_ENABLED: "true"
+      MAPABLE_LOCAL_REQUESTS_ENABLED: "true"
+      MAPABLE_LOCAL_PUBLIC_OFFERING_IDS: ""
+      MAPABLE_REQUIRE_ADMIN_BREAK_GLASS: "false"
+      MAPABLE_LOCAL_TOKEN_ACTIVE_KEY_ID: synthetic-ci
+      MAPABLE_LOCAL_TOKEN_KEYS: '{"synthetic-ci":"c3ludGhldGljLWNhdGFsb2d1ZS1jaS1vbmx5LW5vdC1wcm9kdWN0aW9u"}'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate the Prisma client
+        run: pnpm exec prisma generate
+      - name: Apply repository migrations to the disposable database
+        run: pnpm exec prisma migrate deploy
+      - name: Seed synthetic users and private catalogue offering
+        run: pnpm exec tsx prisma/seed-a11y-pilot.ts
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Build the web application
+        run: pnpm build
+      - name: Verify keyboard, axe, reflow and real API journey
+        env:
+          PLAYWRIGHT_WEB_SERVER: pnpm start
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+        run: pnpm exec playwright test --project=local-catalogue
+      - name: Preserve browser diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-catalogue-accessibility-results
+          path: apps/web/test-results/
+          retention-days: 7

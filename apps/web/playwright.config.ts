@@ -46,6 +46,12 @@ if (!skipAuth) {
       use: { storageState: "tests/a11y/.auth/provider.json" },
     },
     {
+      name: "local-catalogue",
+      testMatch: /local-catalogue-management\.spec\.ts/,
+      dependencies: ["setup"],
+      use: { storageState: "tests/a11y/.auth/provider.json" },
+    },
+    {
       name: "coordinator",
       testMatch: /authenticated-coordinator\.spec\.ts/,
       dependencies: ["setup"],

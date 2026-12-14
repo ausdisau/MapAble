@@ -5,6 +5,8 @@ import type { UserRole } from "@/types/mapable";
 import { isAdminRole } from "./roles";
 
 export type Permission =
+  | "catalogue:review"
+  | "catalogue:suspend"
   | "profile:read:self"
   | "profile:read:any"
   | "profile:write:self"
@@ -390,6 +392,8 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     "ambassador:audit",
   ],
   mapable_admin: [
+    "catalogue:review",
+    "catalogue:suspend",
     "profile:read:any",
     "profile:write:any",
     "accessibility:read:any",

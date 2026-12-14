@@ -112,6 +112,9 @@ describe("MapAble Local participant journey", () => {
     await user.keyboard("{Enter}");
 
     await screen.findByRole("heading", { name: offering.title });
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Services for Parramatta" }),
+    );
     const url = new URL(
       String(fetchMock.mock.calls[0][0]),
       "https://mapable.example",

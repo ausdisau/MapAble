@@ -6,11 +6,28 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  localSearchResponseV2Schema,
+  type LocalOfferingV2,
+} from "@/lib/local/catalogue-contracts";
+import {
   LOCAL_STATES,
   localSearchResponseSchema,
+  normaliseLocalValue,
   parseLocalSearchParams,
   type LocalOffering,
 } from "@/lib/local/contracts";
+
+type DisplayOffering = LocalOffering | LocalOfferingV2;
+const isPersistentOffering = (
+  offering: DisplayOffering,
+): offering is LocalOfferingV2 => "publication" in offering;
+
+const deliveryLabels = {
+  AT_PARTICIPANT: "At the participant’s location",
+  AT_PROVIDER: "At the provider’s site",
+  REMOTE: "Remote support",
+  UNSPECIFIED: "Delivery setting not specified",
+} as const;
 
 const inputClass =
   "min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -34,6 +51,7 @@ type SearchFields = {
   serviceType: string;
   accessFeatures: string;
   communicationCapabilities: string;
+  deliveryMode: string;
 };
 
 const emptySearch: SearchFields = {
@@ -42,6 +60,7 @@ const emptySearch: SearchFields = {
   serviceType: "",
   accessFeatures: "",
   communicationCapabilities: "",
+  deliveryMode: "",
 };
 
 type DraftFields = {
@@ -53,7 +72,11 @@ type DraftFields = {
 type SavedDraft = { id: string; title: string };
 type SubmissionBlock = { message: string; existingRequestId?: string };
 
-function searchParams(fields: SearchFields, cursor?: string) {
+function searchParams(
+  fields: SearchFields,
+  cursor?: string,
+  catalogueMode: "pilot_allowlist" | "persistent" = "pilot_allowlist",
+) {
   const params = new URLSearchParams({
     suburb: fields.suburb.trim(),
     limit: "20",
@@ -70,11 +93,18 @@ function searchParams(fields: SearchFields, cursor?: string) {
       params.append(name, value);
     }
   }
+  if (catalogueMode === "persistent") {
+    params.set("catalogueVersion", "2");
+    if (fields.deliveryMode) params.set("deliveryMode", fields.deliveryMode);
+  }
   if (cursor) params.set("cursor", cursor);
   return params;
 }
 
-function evidenceText(offering: LocalOffering) {
+function evidenceText(offering: DisplayOffering) {
+  if (isPersistentOffering(offering)) {
+    return "Access information applies to the area and delivery setting shown. Each feature has its own evidence status. A provider declaration is not an independent access assessment.";
+  }
   if (offering.evidence.status === "expired") {
     return "Supporting information has expired. Check the details with the service before relying on them.";
   }
@@ -85,14 +115,29 @@ function evidenceText(offering: LocalOffering) {
 }
 
 function reviewedPayload(
-  offering: LocalOffering,
+  offering: DisplayOffering,
   search: SearchFields,
   draft: DraftFields,
 ) {
   const query = parseLocalSearchParams(searchParams(search));
   return {
-    offeringId: offering.offeringId,
-    offeringUpdatedAt: offering.freshness.updatedAt,
+    ...(isPersistentOffering(offering)
+      ? {
+          version: 2 as const,
+          source: {
+            offeringId: offering.offeringId,
+            revisionId: offering.publication.revisionId,
+            coverageId: offering.matchedCoverage.coverageId,
+            publicationVersion: offering.publication.version,
+            publicContentHash: offering.publication.publicContentHash,
+            reviewToken: offering.reviewToken,
+          },
+          ...(search.deliveryMode ? { deliveryMode: search.deliveryMode } : {}),
+        }
+      : {
+          offeringId: offering.offeringId,
+          offeringUpdatedAt: offering.freshness.updatedAt,
+        }),
     suburb: query.suburb,
     ...(query.state ? { state: query.state } : {}),
     searchCriteria: {
@@ -107,23 +152,39 @@ function reviewedPayload(
   };
 }
 
-function offeringRevision(offering: LocalOffering) {
-  return `${offering.offeringId}:${offering.freshness.updatedAt}`;
+function offeringRevision(offering: DisplayOffering) {
+  return isPersistentOffering(offering)
+    ? `${offering.offeringId}:${offering.publication.revisionId}:${offering.matchedCoverage.coverageId}:${offering.publication.version}`
+    : `${offering.offeringId}:${offering.freshness.updatedAt}`;
+}
+
+function stablePayloadFingerprint(payload: ReturnType<typeof reviewedPayload>) {
+  if ("source" in payload) {
+    const { reviewToken: _token, ...reviewedSource } = payload.source;
+    return JSON.stringify({ ...payload, source: reviewedSource });
+  }
+  return JSON.stringify(payload);
 }
 
 export function LocalDiscovery({
   requestsEnabled,
+  catalogueMode = "pilot_allowlist",
 }: {
   requestsEnabled: boolean;
+  catalogueMode?: "pilot_allowlist" | "persistent";
 }) {
   const [fields, setFields] = useState<SearchFields>(emptySearch);
   const [activeSearch, setActiveSearch] = useState<SearchFields | null>(null);
-  const [results, setResults] = useState<LocalOffering[] | null>(null);
+  const [results, setResults] = useState<DisplayOffering[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageCursors, setPageCursors] = useState<(string | undefined)[]>([
+    undefined,
+  ]);
   const [canSaveRequests, setCanSaveRequests] = useState(requestsEnabled);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
-  const [selected, setSelected] = useState<LocalOffering | null>(null);
+  const [selected, setSelected] = useState<DisplayOffering | null>(null);
   const [draft, setDraft] = useState<DraftFields>({
     requestType: "other",
     title: "",
@@ -141,12 +202,14 @@ export function LocalDiscovery({
   >({});
   const [saved, setSaved] = useState<SavedDraft | null>(null);
   const searchController = useRef<AbortController | null>(null);
+  const searchErrorRef = useRef<HTMLParagraphElement>(null);
   const searchSequence = useRef(0);
   const saveInFlight = useRef(false);
   // Private payload fingerprints and retry keys live only in this mounted page.
   // Returning to the same reviewed payload reuses its key, even after Back/edit.
   const saveKeys = useRef(new Map<string, string>());
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const restoreResultId = useRef<string | null>(null);
   const draftHeading = useRef<HTMLHeadingElement>(null);
   const saveErrorRef = useRef<HTMLDivElement>(null);
   const savedHeading = useRef<HTMLHeadingElement>(null);
@@ -154,7 +217,7 @@ export function LocalDiscovery({
     selected && activeSearch
       ? reviewedPayload(selected, activeSearch, draft)
       : null;
-  const fingerprint = payload ? JSON.stringify(payload) : null;
+  const fingerprint = payload ? stablePayloadFingerprint(payload) : null;
   const submissionBlock = fingerprint
     ? submissionBlocks[fingerprint]
     : undefined;
@@ -171,7 +234,24 @@ export function LocalDiscovery({
   useEffect(() => () => searchController.current?.abort(), []);
 
   useEffect(() => {
+    if (searchError) searchErrorRef.current?.focus();
+  }, [searchError]);
+
+  useEffect(() => {
+    // Focus only after React commits the returned page and attaches its heading.
+    // A frame queued from the fetch continuation can run before that commit.
+    if (results !== null) resultHeading.current?.focus();
+  }, [results]);
+
+  useEffect(() => {
     if (selected) draftHeading.current?.focus();
+    else if (restoreResultId.current) {
+      (
+        document.getElementById(restoreResultId.current) ??
+        resultHeading.current
+      )?.focus();
+      restoreResultId.current = null;
+    }
   }, [selected]);
 
   useEffect(() => {
@@ -182,10 +262,15 @@ export function LocalDiscovery({
     if (saved) savedHeading.current?.focus();
   }, [saved]);
 
-  async function runSearch(search: SearchFields, cursor?: string) {
-    const params = searchParams(search, cursor);
+  async function runSearch(
+    search: SearchFields,
+    cursor?: string,
+    targetPage = 0,
+  ) {
+    const params = searchParams(search, cursor, catalogueMode);
     try {
-      parseLocalSearchParams(params);
+      // Validate editable criteria separately: v2 cursors are signed tokens.
+      parseLocalSearchParams(searchParams(search));
     } catch {
       setSearchError(
         "Check the area name and optional filters. Enter up to ten access features and ten communication features, separated by commas, with no more than 80 characters in each feature.",
@@ -198,7 +283,7 @@ export function LocalDiscovery({
     const sequence = ++searchSequence.current;
     setSearching(true);
     setSearchError("");
-    if (!cursor) {
+    if (targetPage === 0 && !cursor) {
       setResults(null);
       setNextCursor(null);
       setActiveSearch({ ...search, suburb: search.suburb.trim() });
@@ -211,43 +296,46 @@ export function LocalDiscovery({
         credentials: "same-origin",
       });
       if (!response.ok) {
+        const failure: unknown = await response.json().catch(() => null);
+        const code =
+          failure && typeof failure === "object" && "code" in failure
+            ? failure.code
+            : null;
         throw new Error(
-          response.status === 429 ? "RATE_LIMITED" : "SEARCH_UNAVAILABLE",
+          response.status === 429
+            ? "RATE_LIMITED"
+            : code === "INVALID_LOCAL_CURSOR"
+              ? "CURSOR_EXPIRED"
+              : "SEARCH_UNAVAILABLE",
         );
       }
-      const parsed = localSearchResponseSchema.parse(await response.json());
+      const body: unknown = await response.json();
+      const parsed =
+        catalogueMode === "persistent"
+          ? localSearchResponseV2Schema.parse(body)
+          : localSearchResponseSchema.parse(body);
       if (sequence !== searchSequence.current) return;
-      setResults((previous) => {
-        if (!cursor) return parsed.results;
-        const seen = new Set(
-          (previous ?? []).map((result) => result.offeringId),
-        );
-        return [
-          ...(previous ?? []),
-          ...parsed.results.filter((result) => !seen.has(result.offeringId)),
-        ];
-      });
+      setResults(parsed.results);
+      setPageIndex(targetPage);
+      setPageCursors((previous) => [...previous.slice(0, targetPage), cursor]);
       setNextCursor(parsed.hasMore ? parsed.nextCursor : null);
       setCanSaveRequests(requestsEnabled && parsed.requestsEnabled);
-      if (!cursor) {
-        // A fresh query can make the same catalogue revision suitable for
-        // different requirements. Only returned results clear this temporary
-        // availability block; selecting a result still requires a new review.
-        const refreshedRevisions = new Set(
-          parsed.results.map(offeringRevision),
-        );
-        setUnavailableRevisions((previous) =>
-          previous.filter((revision) => !refreshedRevisions.has(revision)),
-        );
-        requestAnimationFrame(() => resultHeading.current?.focus());
-      }
+      // Every returned page passed the current authoritative predicates and
+      // contains fresh review tokens. Clear only those temporary blocks, even
+      // when the renewed result is beyond page one; a new review is still required.
+      const refreshedRevisions = new Set(parsed.results.map(offeringRevision));
+      setUnavailableRevisions((previous) =>
+        previous.filter((revision) => !refreshedRevisions.has(revision)),
+      );
     } catch (error) {
       if (controller.signal.aborted || sequence !== searchSequence.current)
         return;
       setSearchError(
         error instanceof Error && error.message === "RATE_LIMITED"
           ? "Please wait a moment, then try your search again."
-          : "We could not load local services. Your search details are still here; please try again.",
+          : error instanceof Error && error.message === "CURSOR_EXPIRED"
+            ? "This results page needs refreshing. Choose Find local services to run your search again. Your required features remain selected."
+            : "We could not load local services. Your search details are still here; please try again.",
       );
     } finally {
       if (sequence === searchSequence.current) setSearching(false);
@@ -259,7 +347,7 @@ export function LocalDiscovery({
     void runSearch(fields);
   }
 
-  function chooseOffering(offering: LocalOffering) {
+  function chooseOffering(offering: DisplayOffering) {
     setSelected(offering);
     setDraft((previous) => ({
       requestType: previous.description
@@ -335,14 +423,19 @@ export function LocalDiscovery({
           : undefined;
       if (
         !response.ok &&
-        (code === "OFFERING_CHANGED" || code === "OFFERING_UNAVAILABLE")
+        (code === "OFFERING_CHANGED" ||
+          code === "OFFERING_UNAVAILABLE" ||
+          code === "REVIEW_REFRESH_REQUIRED" ||
+          code === "REVIEW_TOKEN_EXPIRED")
       ) {
         setUnavailableRevisions((previous) => [
           ...new Set([...previous, offeringRevision(selected)]),
         ]);
         setReviewed(false);
         setSaveError(
-          "This service has updated its details. Return to the results and search again before reviewing your draft. Your text will stay here.",
+          code === "REVIEW_REFRESH_REQUIRED" || code === "REVIEW_TOKEN_EXPIRED"
+            ? "Your catalogue review needs refreshing. Return to the results and search again before reviewing your draft. Your text will stay here."
+            : "This service has updated its details. Return to the results and search again before reviewing your draft. Your text will stay here.",
         );
         return;
       }
@@ -434,6 +527,7 @@ export function LocalDiscovery({
           <p>
             No provider has received this draft, and no support has been booked.
           </p>
+          <p>Service availability has not been confirmed.</p>
           <p>You can return to your saved draft in MapAble Care.</p>
           <div className="flex flex-wrap gap-3">
             <Button asChild>
@@ -460,13 +554,22 @@ export function LocalDiscovery({
 
   if (selected && activeSearch) {
     return (
-      <section aria-labelledby="local-draft-heading" className="space-y-6">
+      <section
+        aria-labelledby="local-draft-heading"
+        className="min-w-0 space-y-6 break-words"
+      >
         <Button
           variant="outline"
           disabled={saving}
           onClick={() => {
+            restoreResultId.current = `local-review-${selected.offeringId}`;
             setSelected(null);
-            requestAnimationFrame(() => resultHeading.current?.focus());
+            requestAnimationFrame(() => {
+              const result = document.getElementById(
+                `local-review-${selected.offeringId}`,
+              );
+              (result ?? resultHeading.current)?.focus();
+            });
           }}
         >
           Back to results
@@ -487,6 +590,12 @@ export function LocalDiscovery({
               Area: {activeSearch.suburb}
               {activeSearch.state ? `, ${activeSearch.state}` : ""}
             </p>
+            {isPersistentOffering(selected) ? (
+              <p>
+                Reviewed coverage: {selected.matchedCoverage.scopeLabel}.{" "}
+                {deliveryLabels[selected.matchedCoverage.deliveryMode]}.
+              </p>
+            ) : null}
             <p>Availability has not been confirmed.</p>
             <p className="text-sm">{evidenceText(selected)}</p>
           </CardContent>
@@ -660,7 +769,7 @@ export function LocalDiscovery({
   }
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-8 break-words">
       <p id="local-search-help">
         Enter an area yourself; location access is not required. These listings
         describe services and their stated coverage. Availability and
@@ -741,6 +850,31 @@ export function LocalDiscovery({
             explore all listed support types.
           </p>
         </div>
+        {catalogueMode === "persistent" ? (
+          <div className="space-y-2">
+            <label htmlFor="local-delivery-mode" className="block font-medium">
+              Delivery setting (optional)
+            </label>
+            <select
+              id="local-delivery-mode"
+              className={inputClass}
+              value={fields.deliveryMode}
+              onChange={(event) =>
+                setFields((previous) => ({
+                  ...previous,
+                  deliveryMode: event.target.value,
+                }))
+              }
+            >
+              <option value="">Any delivery setting</option>
+              {Object.entries(deliveryLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         <fieldset className="space-y-4">
           <legend className="mb-2 font-semibold">
             Features you need (optional)
@@ -749,6 +883,59 @@ export function LocalDiscovery({
             Separate features with commas. Results must list every feature you
             enter; check the details with the service before relying on them.
           </p>
+          {catalogueMode === "persistent" ? (
+            <div className="space-y-3">
+              <p>
+                Choose any features you require, or enter your own terms below.
+                Unfamiliar terms remain required and are never removed
+                automatically.
+              </p>
+              {(
+                [
+                  ["accessFeatures", "step free", "Step free"],
+                  ["accessFeatures", "accessible toilet", "Accessible toilet"],
+                  ["communicationCapabilities", "aac", "AAC communication"],
+                  [
+                    "communicationCapabilities",
+                    "auslan",
+                    "Auslan communication",
+                  ],
+                ] as const
+              ).map(([field, value, label]) => (
+                <label
+                  key={`${field}:${value}`}
+                  className="flex min-h-11 items-center gap-3 rounded border border-border p-3"
+                >
+                  <input
+                    type="checkbox"
+                    checked={fields[field]
+                      .split(",")
+                      .map(normaliseLocalValue)
+                      .includes(value)}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      setFields((previous) => {
+                        const values = previous[field]
+                          .split(",")
+                          .map((part) => part.trim())
+                          .filter(Boolean);
+                        return {
+                          ...previous,
+                          [field]: (checked
+                            ? [...values, value]
+                            : values.filter(
+                                (part) => normaliseLocalValue(part) !== value,
+                              )
+                          ).join(", "),
+                        };
+                      });
+                    }}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          ) : null}
           <div className="space-y-2">
             <label
               htmlFor="local-access-features"
@@ -810,7 +997,12 @@ export function LocalDiscovery({
             : ""}
       </p>
       {searchError ? (
-        <p role="alert" className="rounded-lg border border-destructive/50 p-4">
+        <p
+          ref={searchErrorRef}
+          tabIndex={-1}
+          role="alert"
+          className="rounded-lg border border-destructive/50 p-4 outline-none"
+        >
           {searchError}
         </p>
       ) : null}
@@ -830,11 +1022,15 @@ export function LocalDiscovery({
           </h2>
           {results.length === 0 ? (
             <div className="space-y-3 rounded-xl border border-dashed border-border p-6">
-              <p>No published services match these filters yet.</p>
               <p>
-                Try fewer optional features or check the area name. An empty
-                list does not mean that support is unavailable in your
-                community.
+                No current published listing meets all your requirements in this
+                area.
+              </p>
+              <p>
+                An empty list does not mean that support is unavailable in your
+                community. Check the locality, ask MapAble for help, or change
+                your search if you choose. Your required features remain
+                selected.
               </p>
               <Link
                 href="/contact"
@@ -861,40 +1057,135 @@ export function LocalDiscovery({
                         {offering.description}
                       </p>
                       <dl className="space-y-2">
-                        <div>
-                          <dt className="font-medium">Listed service areas</dt>
-                          <dd>{offering.serviceAreas.join(", ")}</dd>
-                        </div>
-                        <div>
-                          <dt className="font-medium">
-                            How support is offered
-                          </dt>
-                          <dd>
-                            {offering.deliveryModes.length
-                              ? offering.deliveryModes.join(", ")
-                              : "Not specified"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="font-medium">
-                            Access features listed by the service
-                          </dt>
-                          <dd>
-                            {offering.accessFeatures.length
-                              ? offering.accessFeatures.join(", ")
-                              : "Not specified"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="font-medium">
-                            Communication support listed by the service
-                          </dt>
-                          <dd>
-                            {offering.communicationCapabilities.length
-                              ? offering.communicationCapabilities.join(", ")
-                              : "Not specified"}
-                          </dd>
-                        </div>
+                        {isPersistentOffering(offering) ? (
+                          <>
+                            <div>
+                              <dt className="font-medium">
+                                Matched service area
+                              </dt>
+                              <dd>
+                                {offering.matchedCoverage.locality.suburb}
+                                {offering.matchedCoverage.locality.state
+                                  ? `, ${offering.matchedCoverage.locality.state}`
+                                  : ""}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-medium">
+                                Coverage and delivery setting
+                              </dt>
+                              <dd>
+                                {offering.matchedCoverage.scopeLabel} —{" "}
+                                {
+                                  deliveryLabels[
+                                    offering.matchedCoverage.deliveryMode
+                                  ]
+                                }
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-medium">
+                                Access and communication information for this
+                                setting
+                              </dt>
+                              <dd>
+                                {offering.matchedCoverage.features.length ? (
+                                  <ul className="list-disc space-y-2 pl-5">
+                                    {offering.matchedCoverage.features.map(
+                                      (feature) => (
+                                        <li
+                                          key={`${feature.kind}:${feature.key}`}
+                                        >
+                                          <span className="font-medium">
+                                            {feature.label}
+                                          </span>
+                                          :{" "}
+                                          {feature.value === "SUPPORTED"
+                                            ? "Supported"
+                                            : feature.value === "NOT_SUPPORTED"
+                                              ? "Not supported"
+                                              : "Unknown"}
+                                          ; {feature.status};{" "}
+                                          {feature.basis === "evidence_reviewed"
+                                            ? "supporting evidence reviewed"
+                                            : "provider declared"}
+                                          .
+                                          {feature.expiresAt ? (
+                                            <>
+                                              {" "}
+                                              Review due{" "}
+                                              <time
+                                                dateTime={feature.expiresAt}
+                                              >
+                                                {new Date(
+                                                  feature.expiresAt,
+                                                ).toLocaleDateString("en-AU")}
+                                              </time>
+                                              .
+                                            </>
+                                          ) : null}
+                                        </li>
+                                      ),
+                                    )}
+                                  </ul>
+                                ) : (
+                                  "No scoped features recorded"
+                                )}
+                              </dd>
+                            </div>
+                            {offering.hasOtherMatchingCoverage ? (
+                              <div>
+                                <dt className="font-medium">Other settings</dt>
+                                <dd>
+                                  This service has other matching settings. This
+                                  result and any private draft use only the
+                                  setting shown above.
+                                </dd>
+                              </div>
+                            ) : null}
+                          </>
+                        ) : (
+                          <>
+                            <div>
+                              <dt className="font-medium">
+                                Listed service areas
+                              </dt>
+                              <dd>{offering.serviceAreas.join(", ")}</dd>
+                            </div>
+                            <div>
+                              <dt className="font-medium">
+                                How support is offered
+                              </dt>
+                              <dd>
+                                {offering.deliveryModes.length
+                                  ? offering.deliveryModes.join(", ")
+                                  : "Not specified"}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-medium">
+                                Access features listed by the service
+                              </dt>
+                              <dd>
+                                {offering.accessFeatures.length
+                                  ? offering.accessFeatures.join(", ")
+                                  : "Not specified"}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="font-medium">
+                                Communication support listed by the service
+                              </dt>
+                              <dd>
+                                {offering.communicationCapabilities.length
+                                  ? offering.communicationCapabilities.join(
+                                      ", ",
+                                    )
+                                  : "Not specified"}
+                              </dd>
+                            </div>
+                          </>
+                        )}
                         <div>
                           <dt className="font-medium">Availability</dt>
                           <dd>Not confirmed</dd>
@@ -902,16 +1193,27 @@ export function LocalDiscovery({
                       </dl>
                       <p className="text-sm">{evidenceText(offering)}</p>
                       <p className="text-sm text-muted-foreground">
-                        Service details last updated{" "}
-                        <time dateTime={offering.freshness.updatedAt}>
+                        {isPersistentOffering(offering)
+                          ? "Publication and evidence checked "
+                          : "Service details last updated "}
+                        <time
+                          dateTime={
+                            isPersistentOffering(offering)
+                              ? offering.checkedAt
+                              : offering.freshness.updatedAt
+                          }
+                        >
                           {new Date(
-                            offering.freshness.updatedAt,
+                            isPersistentOffering(offering)
+                              ? offering.checkedAt
+                              : offering.freshness.updatedAt,
                           ).toLocaleDateString("en-AU")}
                         </time>
                         .
                       </p>
                       {canSaveRequests ? (
                         <Button
+                          id={`local-review-${offering.offeringId}`}
                           onClick={() => chooseOffering(offering)}
                           aria-label={`Review a private draft for ${offering.title} from ${offering.organisationName}`}
                         >
@@ -928,15 +1230,38 @@ export function LocalDiscovery({
               ))}
             </ul>
           )}
-          {nextCursor ? (
-            <Button
-              variant="outline"
-              loading={searching}
-              onClick={() => void runSearch(activeSearch, nextCursor)}
-            >
-              Show more services
-            </Button>
-          ) : null}
+          <nav
+            aria-label="Service result pages"
+            className="flex flex-wrap items-center gap-3"
+          >
+            {pageIndex > 0 ? (
+              <Button
+                variant="outline"
+                disabled={searching}
+                onClick={() =>
+                  void runSearch(
+                    activeSearch,
+                    pageCursors[pageIndex - 1],
+                    pageIndex - 1,
+                  )
+                }
+              >
+                Previous services
+              </Button>
+            ) : null}
+            <span>Page {pageIndex + 1}</span>
+            {nextCursor ? (
+              <Button
+                variant="outline"
+                disabled={searching}
+                onClick={() =>
+                  void runSearch(activeSearch, nextCursor, pageIndex + 1)
+                }
+              >
+                Next services
+              </Button>
+            ) : null}
+          </nav>
         </section>
       ) : null}
     </div>

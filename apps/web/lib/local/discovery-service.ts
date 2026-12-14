@@ -181,7 +181,8 @@ export async function searchLocalOfferings(
   db: LocalDiscoveryDatabase = prisma,
 ): Promise<LocalSearchResponse> {
   const config = getLocalConfig();
-  if (!config.enabled) throw new LocalDiscoveryDisabledError();
+  if (!config.enabled || config.catalogueMode !== "pilot_allowlist")
+    throw new LocalDiscoveryDisabledError();
   const query = localSearchQuerySchema.parse(input);
   const rows = await readApprovedOfferings(config.publicOfferingIds, db);
   const now = new Date();
@@ -207,7 +208,8 @@ export async function getLocalOfferingForRequest(
   db: LocalDiscoveryDatabase = prisma,
 ): Promise<LocalOffering | null> {
   const config = getLocalConfig();
-  if (!config.enabled) return null;
+  if (!config.enabled || config.catalogueMode !== "pilot_allowlist")
+    return null;
   const query = localOfferingRequestQuerySchema.parse(input);
   if (!config.publicOfferingIds.includes(query.offeringId)) return null;
   const rows = await readApprovedOfferings([query.offeringId], db);

@@ -15,6 +15,14 @@ datasource db {
 }
 
 model User {
+  localCatalogueDraftsEdited LocalCatalogueDraft[] @relation("LocalCatalogueDraftEditor")
+  localCatalogueCommands LocalCatalogueCommandReceipt[] @relation("LocalCatalogueCommandActor")
+  localRevisionsSubmitted LocalOfferingRevision[] @relation("LocalRevisionSubmitter")
+  localGrantsAuthorised LocalPublicationGrant[] @relation("LocalGrantAuthoriser")
+  localGrantsRevoked LocalPublicationGrant[] @relation("LocalGrantRevoker")
+  localPublicationDecisions LocalPublicationDecision[] @relation("LocalPublicationReviewer")
+  localEvidenceScopesReviewed LocalFeatureAssertion[] @relation("LocalEvidenceScopeReviewer")
+
   id                     String             @id @default(cuid())
   name                   String
   email                  String             @unique
@@ -14186,6 +14194,10 @@ model ProviderAccreditationDecision {
 }
 
 model ProviderCapabilityEvidence {
+  localEvidenceVersion Int @default(1)
+  localAssertions LocalFeatureAssertion[] @relation("LocalAssertionSourceEvidence")
+  @@unique([id, organisationId])
+
   id                  String       @id @default(cuid())
   organisationId      String
   organisation        Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
@@ -14234,6 +14246,10 @@ model ProviderEnquiry {
 }
 
 model ProviderServiceOffering {
+  localCatalogueEntry LocalCatalogueEntry? @relation("LocalEntryOffering")
+  localRevisions LocalOfferingRevision[] @relation("LocalRevisionOffering")
+  @@unique([id, organisationId])
+
   id                    String       @id @default(cuid())
   organisationId        String
   organisation          Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
@@ -15068,4 +15084,257 @@ model WorkplaceLocation {
 
   @@index([organisationId])
   @@map("workplace_locations")
+}
+// MapAble Local Stage 2: publication authority and scoped catalogue facts.
+enum LocalCatalogueStatus {
+  UNPUBLISHED
+  PUBLISHED
+  SUSPENDED
+  WITHDRAWN
+}
+
+enum LocalPublicationOutcome {
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
+enum LocalDeliveryMode {
+  AT_PARTICIPANT
+  AT_PROVIDER
+  REMOTE
+  UNSPECIFIED
+}
+
+enum LocalFeatureKind {
+  ACCESS
+  COMMUNICATION
+}
+
+enum LocalFeatureValue {
+  SUPPORTED
+  NOT_SUPPORTED
+  UNKNOWN
+}
+
+enum LocalAssertionBasis {
+  PROVIDER_DECLARED
+  EVIDENCE_REVIEWED
+}
+
+// One lifecycle/locking boundary per existing offering.
+// Its current decision transitively identifies one grant and public revision.
+model LocalCatalogueEntry {
+  offeringId        String @id
+  organisationId    String
+  offering          ProviderServiceOffering @relation("LocalEntryOffering", fields: [offeringId, organisationId], references: [id, organisationId], onDelete: Restrict, onUpdate: Restrict)
+  status            LocalCatalogueStatus @default(UNPUBLISHED)
+  version           Int @default(0)
+  currentDecisionId String? @unique
+  currentDecision   LocalPublicationDecision? @relation("LocalCurrentDecision", fields: [currentDecisionId, offeringId, organisationId], references: [id, offeringId, organisationId], onDelete: Restrict, onUpdate: Restrict)
+  draft             LocalCatalogueDraft?
+  commandReceipts   LocalCatalogueCommandReceipt[]
+  withdrawnAt       DateTime? @db.Timestamptz(3)
+  suspensionReason  String?
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([offeringId, organisationId])
+  @@unique([currentDecisionId, offeringId, organisationId])
+  @@index([organisationId, status, offeringId])
+  @@index([offeringId], map: "local_catalogue_offering_id_c_idx")
+  @@map("local_catalogue_entries")
+}
+
+// Private provider draft for structured fields that legacy offering arrays do
+// not represent. Its version is independent of the active publication version.
+// JSON is validated through a strict versioned schema at every write and read.
+model LocalCatalogueDraft {
+  offeringId              String @id
+  organisationId          String
+  entry                   LocalCatalogueEntry @relation(fields: [offeringId, organisationId], references: [offeringId, organisationId], onDelete: Restrict, onUpdate: Restrict)
+  version                 Int @default(1)
+  contentSchemaVersion    Int @default(2)
+  sourceOfferingUpdatedAt DateTime
+  content                 Json
+  updatedById             String
+  updatedBy               User @relation("LocalCatalogueDraftEditor", fields: [updatedById], references: [id], onDelete: Restrict)
+  createdAt               DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([offeringId, organisationId])
+  @@map("local_catalogue_drafts")
+}
+
+// Created on submission from provider editing fields. Never edit the reviewed
+// snapshot in place. A new submission creates a new revision number.
+model LocalOfferingRevision {
+  id                       String @id @default(cuid())
+  offeringId               String
+  organisationId           String
+  offering                 ProviderServiceOffering @relation("LocalRevisionOffering", fields: [offeringId, organisationId], references: [id, organisationId], onDelete: Restrict, onUpdate: Restrict)
+  revisionNumber           Int
+  sourceDraftVersion       Int
+  organisationName         String
+  title                    String
+  description              String
+  serviceTypeLabel         String
+  serviceTypeKey           String
+  publicContentHash        String
+  projectionVersion        Int @default(2)
+  normalisationVersion     Int @default(1)
+  sourceOfferingUpdatedAt  DateTime
+  submittedById            String
+  submittedBy              User @relation("LocalRevisionSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+  submittedAt              DateTime @default(now()) @db.Timestamptz(3)
+  coverages                LocalCoverage[]
+  grants                   LocalPublicationGrant[]
+
+  @@unique([offeringId, revisionNumber])
+  @@unique([offeringId, sourceDraftVersion])
+  @@unique([id, offeringId, organisationId])
+  @@index([organisationId, submittedAt, id])
+  @@index([serviceTypeKey, id])
+  @@map("local_offering_revisions")
+}
+
+// The provider's permission, distinct from MapAble's listing decision.
+// Renewal inserts a new grant; revocation is a monotonic safety change.
+model LocalPublicationGrant {
+  id                   String @id @default(cuid())
+  revisionId           String
+  offeringId           String
+  organisationId       String
+  revision             LocalOfferingRevision @relation(fields: [revisionId, offeringId, organisationId], references: [id, offeringId, organisationId], onDelete: Restrict, onUpdate: Restrict)
+  channel              String @default("mapable_local")
+  purpose              String @default("public_catalogue")
+  publicContentHash    String
+  fieldSetVersion      Int @default(2)
+  termsVersion         String
+  authorisedById       String
+  authorisedBy         User @relation("LocalGrantAuthoriser", fields: [authorisedById], references: [id], onDelete: Restrict)
+  authorityReceipt     Json
+  authorisedAt         DateTime @db.Timestamptz(3)
+  validFrom            DateTime @db.Timestamptz(3)
+  validUntil           DateTime @db.Timestamptz(3)
+  revokedAt            DateTime? @db.Timestamptz(3)
+  revokedById          String?
+  revokedBy            User? @relation("LocalGrantRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  revocationReason     String?
+  version              Int @default(1)
+  decisions            LocalPublicationDecision[]
+
+  @@unique([id, revisionId, offeringId, organisationId])
+  @@index([organisationId, validUntil])
+  @@index([revisionId, revokedAt])
+  @@map("local_publication_grants")
+}
+
+// Append-only decision history. Approval does not mean availability, legal
+// registration, universal accessibility or participant suitability.
+model LocalPublicationDecision {
+  id                String @id @default(cuid())
+  grantId           String
+  revisionId        String
+  offeringId        String
+  organisationId    String
+  grant             LocalPublicationGrant @relation(fields: [grantId, revisionId, offeringId, organisationId], references: [id, revisionId, offeringId, organisationId], onDelete: Restrict, onUpdate: Restrict)
+  outcome           LocalPublicationOutcome
+  publicContentHash String
+  reviewerId        String
+  reviewer          User @relation("LocalPublicationReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+  authorityReceipt  Json
+  policyVersion     String
+  reason            String?
+  decidedAt         DateTime @default(now()) @db.Timestamptz(3)
+  validUntil        DateTime? @db.Timestamptz(3)
+  currentEntry      LocalCatalogueEntry? @relation("LocalCurrentDecision")
+
+  @@unique([id, offeringId, organisationId])
+  @@index([organisationId, outcome, decidedAt, id])
+  @@index([grantId, decidedAt])
+  @@map("local_publication_decisions")
+}
+
+// A scope is a particular service-delivery option/site in a declared locality.
+// Different sites/modes in the same suburb must not merge their capabilities.
+model LocalCoverage {
+  id                String @id @default(cuid())
+  revisionId        String
+  offeringId        String
+  organisationId    String
+  revision          LocalOfferingRevision @relation(fields: [revisionId, offeringId, organisationId], references: [id, offeringId, organisationId], onDelete: Restrict, onUpdate: Restrict)
+  coverageKey       String
+  suburbKey         String
+  stateCode         String @default("")
+  sourceLabel       String
+  scopeLabel        String
+  deliveryMode      LocalDeliveryMode @default(UNSPECIFIED)
+  assertedAt        DateTime @db.Timestamptz(3)
+  validFrom         DateTime @db.Timestamptz(3)
+  expiresAt         DateTime @db.Timestamptz(3)
+  revokedAt         DateTime? @db.Timestamptz(3)
+  disputedAt        DateTime? @db.Timestamptz(3)
+  version           Int @default(1)
+  assertions        LocalFeatureAssertion[]
+
+  @@unique([revisionId, coverageKey])
+  @@unique([id, organisationId])
+  @@index([suburbKey, stateCode, revisionId])
+  @@index([revisionId, deliveryMode])
+  @@index([expiresAt])
+  @@map("local_coverages")
+}
+
+// One authoritative feature value per coverage in an immutable revision.
+// Unknown/negative assertions may be retained for honest display. A SUPPORTED
+// assertion requires a real assertion date and finite expiry before activation.
+model LocalFeatureAssertion {
+  id                       String @id @default(cuid())
+  coverageId               String
+  organisationId           String
+  coverage                 LocalCoverage @relation(fields: [coverageId, organisationId], references: [id, organisationId], onDelete: Restrict, onUpdate: Restrict)
+  kind                     LocalFeatureKind
+  featureKey               String
+  label                    String
+  value                    LocalFeatureValue
+  basis                    LocalAssertionBasis
+  assertedAt               DateTime? @db.Timestamptz(3)
+  validFrom                DateTime? @db.Timestamptz(3)
+  expiresAt                DateTime? @db.Timestamptz(3)
+  sourceEvidenceId         String?
+  sourceEvidence           ProviderCapabilityEvidence? @relation("LocalAssertionSourceEvidence", fields: [sourceEvidenceId, organisationId], references: [id, organisationId], onDelete: Restrict, onUpdate: Restrict)
+  expectedEvidenceVersion  Int?
+  evidenceScopeReviewedAt  DateTime? @db.Timestamptz(3)
+  evidenceScopeReviewerId  String?
+  evidenceScopeReviewer    User? @relation("LocalEvidenceScopeReviewer", fields: [evidenceScopeReviewerId], references: [id], onDelete: SetNull)
+  evidenceScopeReceipt     Json?
+  revokedAt                DateTime? @db.Timestamptz(3)
+  disputedAt               DateTime? @db.Timestamptz(3)
+  version                  Int @default(1)
+
+  @@unique([coverageId, kind, featureKey])
+  @@index([sourceEvidenceId, expectedEvidenceVersion])
+  @@index([expiresAt])
+  @@map("local_feature_assertions")
+}
+
+// Transactional command replay for catalogue management only. No participant
+// content. Hashed keys do not replace actor/org reauthorisation on receipt reads.
+model LocalCatalogueCommandReceipt {
+  id                 String @id @default(cuid())
+  actorUserId        String
+  actor              User @relation("LocalCatalogueCommandActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  operation          String
+  idempotencyKeyHash String
+  requestHash        String
+  offeringId         String
+  organisationId     String
+  entry              LocalCatalogueEntry @relation(fields: [offeringId, organisationId], references: [offeringId, organisationId], onDelete: Restrict, onUpdate: Restrict)
+  response           Json
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([actorUserId, operation, idempotencyKeyHash])
+  @@index([organisationId, createdAt])
+  @@map("local_catalogue_command_receipts")
 }

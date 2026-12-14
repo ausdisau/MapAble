@@ -143,8 +143,7 @@ function NavLink({
   pathname: string;
 }) {
   const active =
-    pathname === href ||
-    (href !== "/admin" && pathname.startsWith(href));
+    pathname === href || (href !== "/admin" && pathname.startsWith(href));
 
   return (
     <Link
@@ -152,7 +151,9 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       className={cn(
         "inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#F8C51C]/40",
-        active ? "bg-[#005B7F]/10 font-black text-[#005B7F]" : "text-slate-600 hover:bg-[#F6FBFC] hover:text-[#005B7F]"
+        active
+          ? "bg-[#005B7F]/10 font-black text-[#005B7F]"
+          : "text-slate-600 hover:bg-[#F6FBFC] hover:text-[#005B7F]",
       )}
     >
       {label}
@@ -160,14 +161,20 @@ function NavLink({
   );
 }
 
-export function AdminNav() {
+export function AdminNav({
+  localCatalogueEnabled = false,
+}: {
+  localCatalogueEnabled?: boolean;
+}) {
   const pathname = usePathname();
 
   return (
     <nav aria-label="Admin" className="border-b border-slate-200 bg-white">
       <div className="mx-auto max-w-6xl px-4 py-3">
         <div className="mb-2 flex items-center justify-between gap-3">
-          <p className="mapable-display text-sm font-black text-[#005B7F]">Admin console</p>
+          <p className="mapable-display text-sm font-black text-[#005B7F]">
+            Admin console
+          </p>
           <div className="flex gap-3 text-sm font-black text-[#005B7F]">
             <Link href="/dashboard" className="hover:underline">
               Dashboard
@@ -178,7 +185,16 @@ export function AdminNav() {
           Operations
         </p>
         <ul className="mb-3 flex flex-wrap gap-1">
-          {OPS_LINKS.map((link) => (
+          {(localCatalogueEnabled
+            ? [
+                ...OPS_LINKS,
+                {
+                  href: "/admin/local-catalogue",
+                  label: "Local catalogue review",
+                },
+              ]
+            : OPS_LINKS
+          ).map((link) => (
             <li key={link.href}>
               <NavLink {...link} pathname={pathname} />
             </li>
