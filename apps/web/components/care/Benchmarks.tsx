@@ -1,5 +1,7 @@
 "use client";
 
+import { fromExample } from "@/lib/social/property-import";
+import { PropertyImport } from "./PropertyImport";
 import { useRef, useState, type ReactNode } from "react";
 import { CouncilContext, IndexCards } from "./IndexCards";
 import { councilIndex,extraChecks,indexFor } from "@/lib/social/access-index";
@@ -18,6 +20,7 @@ function span(low:number|null,high:number|null) {
 export function Benchmarks({priorities,context,requireCare,shift,dashboard,ai}:{
   priorities:Priorities; context:string; requireCare:boolean; shift:string; dashboard:ReactNode; ai?:boolean;
 }) {
+  const [generation,bump]=useState(0);
   const seq=useRef(1);
   const [homes,setHomes]=useState<Home[]>(()=>[blankHome(1,districts[0].id,context)]);
   const [selected,select]=useState(1);
@@ -45,6 +48,7 @@ export function Benchmarks({priorities,context,requireCare,shift,dashboard,ai}:{
     setHomes(homes.map(h=>h.id===home.id?{...h,...patch}:h));
   }
   function add(reset=false) {
+    if(reset) bump(v=>v+1);
     const next=blankHome(++seq.current,home.council,context);
     setHomes(reset?[next]:[...homes,next]);
     select(next.id);
@@ -53,6 +57,13 @@ export function Benchmarks({priorities,context,requireCare,shift,dashboard,ai}:{
     {dashboard}
     <section hidden={!shift} className={mapablePublicCardClass+" space-y-4"}>
     <h2 className="text-2xl" ref={editor} tabIndex={-1}>MapAble Accessibility and Liveability Index</h2>
+    <PropertyImport key={generation} homes={homes} add={item=>{
+      if(homes.length>=12 || homes.some(h=>h.sourceKey===item.key)) return;
+      const start=homes.length===1 && !home.sourceKey && !home.rent && !home.physical &&
+        criteria.every(k=>home.facts[k]==="Unknown");
+      const next=fromExample(item,start?home.id:++seq.current,context);
+      setHomes(start?[next]:[...homes,next]);select(next.id);
+    }}/>
     <p>Community checks cover shift coverage, stop distance, service hours, route access and a nearby accessible venue. Property checks cover entry, shower, doorways, circulation and toilet access. Each check counts equally within its group. Personal liveability uses your weights and essentials.</p>
     <p>Ranges show the lowest and highest possible match if unknown checks fail or pass. A group with no known checks stays unknown. A high access score cannot override an essential conflict.</p>
     <p>Choose the council for each example home. Use fictional details only. Entries stay in this page until cleared or reloaded. The example map and public statistics never fill in property evidence.</p>
@@ -90,7 +101,7 @@ export function Benchmarks({priorities,context,requireCare,shift,dashboard,ai}:{
       })}
     </ul>
     <a className="inline-block underline" href={"https://www.abs.gov.au/census/find-census-data/quickstats/2021/LGA"+area.id}>ABS QuickStats for {area.name}</a>
-    <h3 className="text-xl font-bold">Home {home.id} · {shift}</h3>
+    <h3 className="text-xl font-bold">Home {home.id} {home.sourceKey} · {shift}</h3>
     <p>Use your current priorities. Stop radius {priorities.radius} m · commute limit {priorities.minutes} min · rent limit A&#36;{priorities.rent} per week. Recheck travel and shift evidence after changing the schedule or limits.</p>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <label>Weekly rent (whole A$, optional)

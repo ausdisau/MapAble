@@ -1,3 +1,4 @@
+import { matches,reconcile } from "./property-index";
 import { z } from "zod";
 import { districts } from "./districts";
 import { indexFor, type councilIndex } from "./access-index";
@@ -69,18 +70,12 @@ export function keywords(text:string):Query|null {
   return validated(q);
 }
 
-export function matching(q:Query, entries:ReturnType<typeof councilIndex>){
+export function matching(q:Query, entries:ReturnType<typeof councilIndex>,index=reconcile(undefined,entries.flatMap(e=>e.group))){
   const homes=q.properties || q.maximum!==null || q.must.length>0;
   const places=districts.filter(a=>(!q.region || q.region===a.region) &&
     (!q.councils.length || q.councils.includes(a.name)) && (q.median===null || a.rent<=q.median));
   const results=entries.filter(e=>places.some(p=>p.id===e.area.id)).map(e=>{
-    const group=e.group.filter(({home,facts})=>{
-      const known=home.rent!=="" || Object.values(facts).some(v=>v!=="Unknown") ||
-        Object.values(home.physical??{}).some(v=>v!=="Unknown");
-      if(!known) return false;
-      if(q.maximum!==null && (!/^\d{1,5}$/.test(home.rent)|| Number(home.rent)>q.maximum)) return false;
-      return q.must.every(k=>(k==="doors"||k==="toilet"||k==="circulation"?home.physical?.[k]:facts[k])==="Met");
-    });
+    const group=e.group.filter(({home})=>matches(index,home.id,q.maximum,q.must));
     return {...e,group,index:indexFor(group)};
   });
   const areas=places.filter(a=>!homes || results.some(e=>e.area.id===a.id && e.group.length>0));

@@ -45,7 +45,7 @@ export function community(id:string, regional:boolean) {
 
 export const accessKeys:Criterion[]=["entry","bath","stop","route","workplace"];
 export type Physical = "doors"|"circulation"|"toilet";
-export type Home = {id:number; council:string; rent:string; facts:EvidenceSet; context:string; physical?:Partial<Record<Physical,EvidenceSet["entry"]>>};
+export type Home = {sourceKey?:string; id:number; council:string; rent:string; facts:EvidenceSet; context:string; physical?:Partial<Record<Physical,EvidenceSet["entry"]>>};
 export function blankHome(id:number,council:string,context:string):Home {
   const facts=Object.fromEntries(criteria.map(k=>[k,"Unknown"])) as EvidenceSet;
   return {id,council,context,rent:"",facts};

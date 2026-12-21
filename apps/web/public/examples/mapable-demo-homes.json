@@ -1,0 +1,26 @@
+{
+  "format": "mapable-demo-v1",
+  "homes": [
+    {
+      "key": "demo-1",
+      "council": "16700",
+      "weeklyRent": 550,
+      "entry": "Met",
+      "bath": "Unknown"
+    },
+    {
+      "key": "demo-2",
+      "council": "11520",
+      "weeklyRent": 485,
+      "doors": "Unmet",
+      "bath": "Met"
+    },
+    {
+      "key": "demo-3",
+      "council": "10750",
+      "entry": "Met",
+      "doors": "Met",
+      "toilet": "Unknown"
+    }
+  ]
+}

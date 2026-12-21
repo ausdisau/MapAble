@@ -6,7 +6,9 @@ import { Observatory } from "./Observatory";
 import { empty,matching } from "@/lib/social/keyword-search";
 import { SearchChips } from "./SearchChips";
 import { CouncilContext,DistrictIndex } from "./IndexCards";
-import { useContext,useState } from "react";
+import { fieldCount,reconcile,type PropertyIndex } from "@/lib/social/property-index";
+import { terms } from "@/lib/social/keyword-search";
+import { useContext,useState,useEffect,useMemo,useRef } from "react";
 import {
   descriptions, g18, metrics, vacancies, type District, type Sector,
 } from "@/lib/social/districts";
@@ -46,7 +48,11 @@ export function DistrictComparison({totals,verified=null}:{verified?:Verified|nu
   const [sector,setSector]=useState<Sector>("Care");
   const ctx=useContext(CouncilContext);
   const [query,update]=useState(empty);
-  const result=matching(query,ctx?.entries??[]);
+  const previous=useRef<PropertyIndex>();
+  const entries=ctx?.entries;
+  const index=useMemo(()=>reconcile(previous.current,entries?.flatMap(e=>e.group)??[]),[entries]);
+  useEffect(()=>{previous.current=index;},[index]);
+  const result=matching(query,entries??[],index);
   const scoped=ctx?{...ctx,entries:result.entries,open:(a:District)=>ctx.open(a,result.entries.find(e=>e.area.id===a.id)?.group[0]?.home.id)}:null;
   const [order,sort]=useState("name");
   const keys:readonly (keyof typeof descriptions)[]=metrics[sector];
@@ -57,6 +63,23 @@ export function DistrictComparison({totals,verified=null}:{verified?:Verified|nu
   const field="ml-2 min-h-11 max-w-full rounded-lg border bg-white px-2";
   return <div className="space-y-3">
     <SearchChips q={query} change={update} ai={!!ctx?.ai}/>
+    <details className="rounded-xl border p-3">
+      <summary className="min-h-11 cursor-pointer font-bold">Property index · {index.docs.size} entered examples</summary>
+      <p>Every known field adds evidence, including an unmet requirement. Progress measures completeness only. No inspections or listings are verified here.</p>
+      {!index.docs.size && <p>Enter a rent or an access check in the benchmark editor, or open the example importer below.</p>}
+      {ctx && <a href="#example-import" className="inline-block min-h-11 underline">Go to example importer</a>}
+      {Array.from(index.docs.values()).map(doc=>{
+        const area=entries?.find(e=>e.area.id===doc.council)?.area;
+        const known=fieldCount-doc.unknown.length;
+        return <article key={doc.id} className="mt-3 border-t pt-2">
+          <h3 className="font-bold">Home {doc.id} · {area?.name}</h3>
+          <progress className="mr-2" aria-label={"Evidence for Home "+doc.id} max={fieldCount} value={known}/>
+          {known}/{fieldCount} known · {doc.met.length} met · {doc.unmet.length} unmet
+          {doc.unknown.length>0 && <p>Missing — {doc.unknown.map(k=>terms[k]).join(", ")}</p>}
+          {area && <button className={field} onClick={()=>ctx?.open(area,doc.id)}>Edit Home {doc.id}</button>}
+        </article>;
+      })}
+    </details>
     <p role="status">{rows.length} matching councils · {result.found.length} entered homes</p>
     {!rows.length && <p>No matches. Remove a chip or enter an example in the benchmark editor below. No live rental listings are searched.</p>}
     <div className="flex flex-wrap gap-2">{result.found.map(r=>{
