@@ -1,70 +1,70 @@
 export const profile = {
   "suburbs": [
-    "Macquarie Park",
-    "West Ryde",
-    "Concord"
+    "Demo North",
+    "Demo East",
+    "Demo South"
   ],
-  "maxRent": 500,
-  "moveBy": "2027-01-15",
-  "doorMm": 900,
-  "maxTransportMinutes": 15,
-  "requiredCoverage": 0.85
+  "maxRent": 800,
+  "moveBy": "2035-06-30",
+  "doorMm": 950,
+  "maxTransportMinutes": 20,
+  "requiredCoverage": 0.75
 };
 export const fixtures = [
   {
     "id": "SYN-01",
-    "suburb": "West Ryde",
-    "rent": 480,
-    "available": "2027-01-08",
+    "suburb": "Demo North",
+    "rent": 700,
+    "available": "2035-06-03",
     "stepFree": true,
-    "doorMm": 920,
+    "doorMm": 1000,
     "bathroom": true,
-    "transportMinutes": 9,
-    "workerCoverage": 0.91
+    "transportMinutes": 10,
+    "workerCoverage": 0.9
   },
   {
     "id": "SYN-02",
-    "suburb": "Macquarie Park",
-    "rent": 490,
-    "available": "2027-01-10",
+    "suburb": "Demo East",
+    "rent": 740,
+    "available": "2035-06-05",
     "stepFree": true,
     "doorMm": null,
     "bathroom": null,
-    "transportMinutes": 5,
+    "transportMinutes": 8,
     "workerCoverage": null
   },
   {
     "id": "SYN-03",
-    "suburb": "Concord",
-    "rent": 530,
-    "available": "2027-01-05",
+    "suburb": "Demo South",
+    "rent": 900,
+    "available": "2035-06-08",
     "stepFree": true,
-    "doorMm": 940,
+    "doorMm": 1000,
     "bathroom": true,
-    "transportMinutes": 12,
+    "transportMinutes": 10,
     "workerCoverage": 0.9
   },
   {
     "id": "SYN-04",
-    "suburb": "West Ryde",
-    "rent": 460,
-    "available": "2027-01-11",
+    "suburb": "Demo North",
+    "rent": 600,
+    "available": "2035-06-09",
     "stepFree": false,
-    "doorMm": 850,
+    "doorMm": 800,
     "bathroom": true,
-    "transportMinutes": 7,
-    "workerCoverage": 0.96
+    "transportMinutes": 5,
+    "workerCoverage": 0.9
   },
   {
     "id": "SYN-05",
-    "suburb": "Concord",
-    "rent": 470,
-    "available": "2027-01-20",
+    "suburb": "Demo South",
+    "rent": 650,
+    "available": "2035-07-20",
     "stepFree": true,
-    "doorMm": 920,
+    "doorMm": 1000,
     "bathroom": true,
-    "transportMinutes": 22,
-    "workerCoverage": 0.65
+    "transportMinutes": 30,
+    "workerCoverage": 0.5
   }
 ];
 export function assess(property, profile) {
