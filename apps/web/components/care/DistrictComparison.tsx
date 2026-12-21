@@ -3,10 +3,12 @@
 import type { Verified } from "@/lib/social/verified-assessments";
 import { Observatory } from "./Observatory";
 
-import { DistrictIndex } from "./IndexCards";
-import { useState } from "react";
+import { empty,matching } from "@/lib/social/keyword-search";
+import { SearchChips } from "./SearchChips";
+import { CouncilContext,DistrictIndex } from "./IndexCards";
+import { useContext,useState } from "react";
 import {
-  descriptions, districts, g18, metrics, vacancies, type District, type Sector,
+  descriptions, g18, metrics, vacancies, type District, type Sector,
 } from "@/lib/social/districts";
 import { sources } from "@/lib/social/public-evidence";
 
@@ -42,25 +44,36 @@ function Departure({area}:{area:District}) {
 
 export function DistrictComparison({totals,verified=null}:{verified?:Verified|null;totals:Record<string,number|null>}) {
   const [sector,setSector]=useState<Sector>("Care");
-  const [region,setRegion]=useState("All");
+  const ctx=useContext(CouncilContext);
+  const [query,update]=useState(empty);
+  const result=matching(query,ctx?.entries??[]);
+  const scoped=ctx?{...ctx,entries:result.entries,open:(a:District)=>ctx.open(a,result.entries.find(e=>e.area.id===a.id)?.group[0]?.home.id)}:null;
   const [order,sort]=useState("name");
   const keys:readonly (keyof typeof descriptions)[]=metrics[sector];
-  const rows=districts.filter(a=>region==="All" || a.region===region).sort((a,b)=>{
+  const rows=result.areas.sort((a,b)=>{
     const key=keys.find(k=>k===order);
     return key ? b[key]-a[key] : a.name.localeCompare(b.name);
   });
   const field="ml-2 min-h-11 max-w-full rounded-lg border bg-white px-2";
   return <div className="space-y-3">
-    <Observatory verified={verified}/>
+    <SearchChips q={query} change={update} ai={!!ctx?.ai}/>
+    <p role="status">{rows.length} matching councils · {result.found.length} entered homes</p>
+    {!rows.length && <p>No matches. Remove a chip or enter an example in the benchmark editor below. No live rental listings are searched.</p>}
+    <div className="flex flex-wrap gap-2">{result.found.map(r=>{
+      const area=rows.find(a=>a.id===r.home.council)!;
+      return <button key={r.home.id} className={field} onClick={()=>ctx?.open(area,r.home.id)}>
+        Review Home {r.home.id} · {area.name} · {r.home.rent?"$"+r.home.rent+"/week":"Rent unknown"} · {r.result.status}
+      </button>;
+    })}</div>
+    <CouncilContext.Provider value={scoped}>
+    {rows.length>0 && <Observatory verified={verified} matches={rows.map(a=>a.id)}/>} 
     <div className="flex flex-wrap gap-2">
       {(Object.keys(metrics) as Sector[]).map(k=>
         <button key={k} aria-pressed={sector===k} className={"min-h-11 rounded-xl border px-4 font-bold "+(sector===k?"bg-mapable-navy text-white":"bg-white")}
           onClick={()=>{setSector(k);sort("name");}}>{k}</button>)}
     </div>
     <div className="flex flex-wrap gap-3">
-      <label>Catchment<select className={field} value={region} onChange={e=>setRegion(e.target.value)}>
-        {["All","Northern","Inner","Western"].map(n=><option key={n}>{n}</option>)}
-      </select></label>
+
       <label className="min-w-0">Order<select className={field+" w-52"} value={order} onChange={e=>sort(e.target.value)}>
         <option value="name">Council name</option>
         {keys.map(k=><option key={k} value={k}>Highest first · {descriptions[k]}</option>)}
@@ -82,6 +95,7 @@ export function DistrictComparison({totals,verified=null}:{verified?:Verified|nu
         <DistrictIndex area={area}/>
       </article>)}
     </div>
+    </CouncilContext.Provider>
     <p className="text-sm">Source · Australian Bureau of Statistics, Census 2021 QuickStats and <a className="underline" href={g18}>G18 v1.0.0 (CSV)</a>. G18 saved response retrieved 28 November 2026 UTC. QuickStats and station directory checked 22 December 2026. © Commonwealth of Australia · <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
   </div>;
 }

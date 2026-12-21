@@ -21,11 +21,12 @@ const actions={
 const shades=["#d0f0eb","#83cdc3","#389f9f","#106879","#123651"];
 const field="min-h-11 max-w-full rounded-xl border border-slate-400 bg-white p-2";
 
-export function Observatory({verified}:{verified:Verified|null}) {
+export function Observatory({verified,matches}:{verified:Verified|null;matches:string[]}) {
   const context=useContext(CouncilContext);
   const [layer,setLayer]=useState<Layer>("priority");
   const [w,adjust]=useState(weights);
-  const [id,select]=useState("16700");
+  const [chosen,select]=useState("16700");
+  const id=matches.includes(chosen)?chosen:matches[0];
   const [now,clock]=useState(0);
   useEffect(()=>{
     const tick=()=>clock(Date.now());
@@ -34,8 +35,8 @@ export function Observatory({verified}:{verified:Verified|null}) {
     return ()=>clearInterval(timer);
   },[]);
   const feed=verified && now>=verified.issued && now<verified.expires?verified:null;
-  const order=prioritise(w);
-  const rows=signals.map(s=>{
+  const order=prioritise(w).filter(r=>matches.includes(r.area.id));
+  const rows=signals.filter(s=>matches.includes(s.area.id)).map(s=>{
     const code=s.area.id;
     const index=context?.entries.find(e=>e.area.id===code)?.index;
     const priority=order.find(r=>r.area.id===code);
@@ -64,10 +65,11 @@ export function Observatory({verified}:{verified:Verified|null}) {
         {(Object.keys(layers) as Layer[]).map(k=><option key={k} value={k}>{layers[k]}</option>)}
       </select>
     </label>
-    <p>Dark shading indicates higher values on this layer. Ranges use their lower bound for shading. Grey means unknown. Sample scores describe entered examples only.</p>
+    <p>Dark shading indicates higher values on this layer. Ranges use their lower bound for shading. Grey means unknown. Outlines show excluded areas. Sample scores describe entered examples only.</p>
     <div className="grid items-center gap-4 lg:grid-cols-2">
       <div>
         <svg viewBox={"-12 -12 824 "+(height+24)} className="mx-auto block max-h-[510px] w-full" aria-hidden="true">
+          {signals.filter(s=>!matches.includes(s.area.id)).map(s=><path key={s.area.id} d={outlines[s.area.id]} fill="#fafafa" stroke="#94a3b8"/>)}
           {rows.map(({area,value})=><path key={area.id} d={outlines[area.id]} fillRule="evenodd"
             fill={colour(value)} stroke="white" strokeWidth="3" style={{cursor:"pointer"}}
             onClick={()=>select(area.id)}/>)}
@@ -78,7 +80,7 @@ export function Observatory({verified}:{verified:Verified|null}) {
         </div>
       </div>
       <div className="space-y-1">
-        <p className="font-semibold">{layers[layer]} · {known.length}/10 areas</p>
+        <p className="font-semibold">{layers[layer]} · {known.length}/{rows.length} areas</p>
         {rows.map(({area,value,label})=><button key={area.id} aria-pressed={id===area.id}
           className={"flex min-h-11 w-full items-center gap-2 rounded-lg border p-2 text-left "+(area.id===id?"border-orange-800 font-bold":"border-slate-200")}
           onClick={()=>select(area.id)}>

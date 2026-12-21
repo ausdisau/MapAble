@@ -15,8 +15,8 @@ function span(low:number|null,high:number|null) {
   return (low===high?Math.round(low):Math.floor(low)+"–"+Math.ceil(high))+" / 100";
 }
 
-export function Benchmarks({priorities,context,requireCare,shift,dashboard}:{
-  priorities:Priorities; context:string; requireCare:boolean; shift:string; dashboard:ReactNode;
+export function Benchmarks({priorities,context,requireCare,shift,dashboard,ai}:{
+  priorities:Priorities; context:string; requireCare:boolean; shift:string; dashboard:ReactNode; ai?:boolean;
 }) {
   const seq=useRef(1);
   const [homes,setHomes]=useState<Home[]>(()=>[blankHome(1,districts[0].id,context)]);
@@ -26,8 +26,8 @@ export function Benchmarks({priorities,context,requireCare,shift,dashboard}:{
   const editor=useRef<HTMLHeadingElement>(null);
   const rows=homes.map(h=>evaluateHome(h,priorities,context,requireCare,mandatory));
   const entries=councilIndex(rows);
-  function open(target:District) {
-    const existing=homes.find(h=>h.council===target.id);
+  function open(target:District,homeId?:number) {
+    const existing=homes.find(h=>h.council===target.id && (homeId===undefined || h.id===homeId));
     if(existing) select(existing.id);
     else if(homes.length<12) {
       const next=blankHome(++seq.current,target.id,context);
@@ -49,7 +49,7 @@ export function Benchmarks({priorities,context,requireCare,shift,dashboard}:{
     setHomes(reset?[next]:[...homes,next]);
     select(next.id);
   }
-  return <CouncilContext.Provider value={shift?{entries,open,full:homes.length>=12}:null}>
+  return <CouncilContext.Provider value={shift?{entries,open,ai,full:homes.length>=12}:null}>
     {dashboard}
     <section hidden={!shift} className={mapablePublicCardClass+" space-y-4"}>
     <h2 className="text-2xl" ref={editor} tabIndex={-1}>MapAble Accessibility and Liveability Index</h2>

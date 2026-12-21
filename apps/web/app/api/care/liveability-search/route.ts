@@ -4,7 +4,7 @@ import { checkIpRateLimit } from "@/lib/api/ip-rate-limit";
 import { assistantEnabled, previewUser } from "@/lib/social/preview-access";
 
 export const runtime = "nodejs";
-const input = z.strictObject({consent:z.literal(true), message:z.string().trim().min(1).max(400)});
+const input = z.strictObject({mode:z.literal("observatory").optional(),consent:z.literal(true), message:z.string().trim().min(1).max(400)});
 
 function reply(data:unknown,status:number) {
   return Response.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
@@ -22,8 +22,14 @@ export async function POST(req:Request) {
   const body = input.safeParse(await req.json().catch(()=>null));
   if (!body.success) return reply({},400);
   try {
-    const {interpretTurn} = await import("@/lib/social/search-agent");
+
     const signal = AbortSignal.any([req.signal,AbortSignal.timeout(20000)]);
+    if(body.data.mode==="observatory"){
+      if(process.env.MAPABLE_PUBLIC_EVIDENCE!=="true") return reply({},404);
+      const {interpretFilters}=await import("@/lib/social/observatory-agent");
+      return reply(await interpretFilters(body.data.message,signal),200);
+    }
+    const {interpretTurn}=await import("@/lib/social/search-agent");
     return reply(await interpretTurn(body.data.message,signal),200);
   } catch {
     return reply({},503);

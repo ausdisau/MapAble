@@ -6,7 +6,8 @@ import type { District } from "@/lib/social/districts";
 
 export const CouncilContext=createContext<{
   entries:ReturnType<typeof councilIndex>;
-  open:(area:District)=>void;
+  open:(area:District,homeId?:number)=>void;
+  ai?:boolean;
   full:boolean;
 } | null>(null);
 

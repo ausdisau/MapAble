@@ -107,7 +107,7 @@ export function ShiftAvailability({transit,mapEnabled,jobs,aiEnabled,benchmarks=
       </fieldset>
     </section>
     {benchmarks && <div>
-      <Benchmarks dashboard={dashboard} priorities={priorities} requireCare={f.required.length>0}
+      <Benchmarks ai={aiEnabled} dashboard={dashboard} priorities={priorities} requireCare={f.required.length>0}
         shift={active ? f.service+" · "+label(active.day,active.time)+(f.required.length?" · "+f.required.join(", "):"") : ""}
         context={JSON.stringify([active?.day,active?.time,f.service,f.required,priorities.minutes,priorities.radius])}/>
     </div>}
