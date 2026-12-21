@@ -6,10 +6,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { useMapConfig } from "@/components/map/MapProvider";
 import { useMapInstance } from "@/lib/map/hooks/useMapInstance";
-import type { SiteRows } from "@/lib/care/shift-overlay";
+import type { Comparison } from "@/lib/social/compare-areas";
 
 export default function ShiftMap({ rows, layers, choose }: {
-  rows:SiteRows; layers:boolean[]; choose:(area:string)=>void;
+  rows:Comparison; layers:boolean[]; choose:(area:string)=>void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const {styleUrl, attribution} = useMapConfig();
@@ -31,6 +31,9 @@ export default function ShiftMap({ rows, layers, choose }: {
         {lat:r.lat+0.009,lng:r.lng-0.009,text:"S"+(i+1)+" · "+r.slot.count,detail:"Shift "+r.slot.state,color:"#174775"},
         {lat:r.lat,lng:r.lng,text:"H"+(i+1)+(r.housing?" ✓":" ?"),detail:r.entry+", bathroom "+r.bath,color:"#006951"},
         {lat:r.stop[0],lng:r.stop[1],text:"T"+(i+1)+(r.travel==="Within sample criteria"?" ✓":" ?"),detail:r.travel,color:"#71358a"},
+        ...(r.job ? [{lat:r.job.lat,lng:r.job.lng,text:"E"+(i+1),
+          detail:r.job.title+" · Step-free workplace "+r.facts.workplace+" · "+r.result.status,
+          color:"#92400e"}] : []),
       ];
       pins.forEach((p,k) => {
         if (!layers[k]) return;
@@ -42,7 +45,7 @@ export default function ShiftMap({ rows, layers, choose }: {
         el.title = r.area+" · "+p.detail+" · Select area";
         el.setAttribute("aria-label",el.title);
         el.onclick = () => choose(r.area);
-        markers.push(new maplibregl.Marker({element:el,offset:[[-40,0,40][k],[-36,0,36][k]]}).setLngLat([p.lng,p.lat]).addTo(map));
+        markers.push(new maplibregl.Marker({element:el,offset:[[-40,0,40,20][k],[-36,0,36,-28][k]]}).setLngLat([p.lng,p.lat]).addTo(map));
       });
     });
     return () => { markers.forEach(marker => marker.remove()); };
@@ -50,7 +53,7 @@ export default function ShiftMap({ rows, layers, choose }: {
 
   return <>
     <div ref={ref} className="h-[420px] w-full" />
-    <p className="p-2 text-sm">{attribution} · Fictional pins. Offset pins show team counts. ✓ means sample criteria met. ? means review details below.</p>
+    <p className="p-2 text-sm">{attribution} · Fictional pins. E marks an example workplace. Offset pins show team counts. ✓ means sample criteria met. ? means review details below.</p>
     {error && <p role="status">Map data may be incomplete. Use the list below.</p>}
   </>;
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { defaults } from "@/lib/social/liveability";
+import type { Opportunities } from "@/lib/social/sample-opportunities";
 import { ShiftOverlay } from "@/components/care/ShiftOverlay";
 import type { SampleTransit } from "@/lib/care/shift-overlay";
 import { useState } from "react";
@@ -24,7 +26,8 @@ const field = "mt-1 min-h-11 w-full rounded-xl border border-slate-400 bg-white 
 const focus = "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-mapable-brand";
 const label = (day:number,time:number) => days[day] + " · " + windows[time] + (time === 4 ? " next day" : "");
 
-export function ShiftAvailability({transit,mapEnabled}:{transit:SampleTransit;mapEnabled:boolean}) {
+export function ShiftAvailability({transit,mapEnabled,jobs}:{jobs:Opportunities;transit:SampleTransit;mapEnabled:boolean}) {
+  const [priorities,setPriorities] = useState(defaults);
   const [f,set] = useState<Filter>(initial);
   const [selected,pick] = useState(0);
   const [view,show] = useState("Grid");
@@ -99,7 +102,7 @@ export function ShiftAvailability({transit,mapEnabled}:{transit:SampleTransit;ma
         </div>
       </fieldset>
     </section>
-    {active ? <ShiftOverlay filter={f} day={active.day} time={active.time} transit={transit} enabled={mapEnabled}
+    {active ? <ShiftOverlay jobs={jobs} priorities={priorities} change={setPriorities} filter={f} day={active.day} time={active.time} transit={transit} enabled={mapEnabled}
       choose={area=>{
         update({...f,area});
         pick(active.time*7+active.day);
