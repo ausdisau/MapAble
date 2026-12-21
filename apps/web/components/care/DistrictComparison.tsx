@@ -1,6 +1,7 @@
 "use client";
 
 import type { Verified } from "@/lib/social/verified-assessments";
+import { AreaBenchmarks } from "./AreaBenchmarks";
 import { Observatory } from "./Observatory";
 
 import { empty,matching } from "@/lib/social/keyword-search";
@@ -62,6 +63,10 @@ export function DistrictComparison({totals,verified=null}:{verified?:Verified|nu
   });
   const field="ml-2 min-h-11 max-w-full rounded-lg border bg-white px-2";
   return <div className="space-y-3">
+    <details className="rounded-3xl bg-slate-50 p-4">
+      <summary className="min-h-11 cursor-pointer text-lg font-bold">Community benchmarks · Australia and Sydney</summary>
+      <AreaBenchmarks/>
+    </details>
     <SearchChips q={query} change={update} ai={!!ctx?.ai}/>
     <details className="rounded-xl border p-3">
       <summary className="min-h-11 cursor-pointer font-bold">Property index · {index.docs.size} entered examples</summary>

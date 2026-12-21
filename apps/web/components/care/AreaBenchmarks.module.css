@@ -1,0 +1,86 @@
+.root {
+  --ink:#102f47; --sea:#006961; --muted:#465e70; --border:#cfdee4;
+  color:var(--ink); font:400 1rem/1.5 system-ui,sans-serif;
+  display:grid; gap:1.15rem; grid-template-columns:minmax(0,1fr); container-type:inline-size;
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+.root * {box-sizing:border-box}
+.root :is(h2,h3,p,table){margin:0}
+.root h2 {font-size:clamp(1.65rem,4cqi,2.4rem); letter-spacing:-.045em; font-weight:780; line-height:1.15}
+.root h3 {font-size:1.17rem; font-weight:740; letter-spacing:-.02em}
+.root p,.line>span {font-size:.94rem;color:var(--muted)}
+.root a {color:var(--sea); text-decoration:underline; text-underline-offset:3px; font-weight:650}
+.line,.actions,.tag,.root button,.key,.key span,.cards span,.axis,.switcher {display:flex; align-items:center; gap:.6rem; flex-wrap:wrap}
+.line,.axis {justify-content:space-between}
+.tag {font-size:.78rem; text-transform:uppercase; letter-spacing:.14em; color:var(--sea); font-weight:800; margin-bottom:.4rem}
+.root :is(button,select,input) {min-height:46px; font:inherit; font-size:.95rem; color:var(--ink); padding:.55rem .86rem; background:white; border:1px solid #7f96a4; border-radius:11px; max-width:100%}
+.root :is(button,select,summary) {cursor:pointer}
+.root button {font-weight:660; justify-content:center}
+.root :is(button,select):hover:not(:disabled) {box-shadow:inset 0 0 0 2px var(--sea)}
+.root :focus-visible {outline:3px solid #a04406; outline-offset:3px}
+.root button:disabled {opacity:.45; cursor:default}
+.root button.download {color:white; background:var(--sea); border-color:var(--sea); padding-inline:1.1rem}
+.root button.download:hover:not(:disabled) {background:#004c47}
+.switcher {background:#e0ebef; padding:4px; border-radius:14px; gap:3px}
+.switcher button {border:0; background:transparent;flex:auto}
+.switcher button[aria-pressed=true] {background:var(--ink);color:white}
+.controls,.cards,.detail {display:grid; gap:1rem; grid-template-columns:repeat(3,minmax(0,1fr))}
+.controls {grid-template-columns:1fr 1.35fr 1fr}
+.controls label {font-size:.9rem;font-weight:650}
+.controls select {display:block; width:100%; font-weight:450; margin-top:.35rem; text-overflow:ellipsis}
+.cards>div,.box {background:white; border-radius:1.2rem;border:1px solid var(--border); padding:1.25rem; box-shadow:0 2px 4px #17395005}
+.cards>div {font-size:.9rem; color:var(--muted)}
+.cards b {display:block; font-size:clamp(1.85rem,4cqi,2.6rem); line-height:1.1; letter-spacing:-.04em; margin:.55rem 0; color:var(--ink)}
+.cards span {font-weight:660; font-size:1rem; color:var(--ink)}
+.cards>div:first-child {background:var(--ink);color:#e6f2fa;border-color:var(--ink)}
+.cards>div:first-child b,.cards>div:first-child span {color:white}
+.cards>div:first-child svg {color:#65e1c8}
+.cards>div:last-child {background:#e0f5ee;border-color:#b4ded2}
+.cards>div:last-child b {color:#005951}
+.detail {grid-template-columns:1.45fr 1fr}
+.box>*+* {margin-top:.85rem!important}
+.box>a {display:inline-block;font-size:.94rem}
+.key,.axis {font-size:.83rem;color:var(--muted)}
+.key {gap:1.15rem}
+.key span:before {content:"";height:13px;width:13px;border-radius:3px;background:var(--sea)}
+.key span+span:before {width:0;border-left:3px dashed #994106;background:none;border-radius:0;height:16px}
+.plot {display:flex; height:105px; align-items:flex-end; gap:3px; border-bottom:1px solid #66818f; position:relative; background:linear-gradient(0deg,transparent 49%,#e0e9ec 49%,#e0e9ec 50%,transparent 50%)}
+.plot div {flex:1; background:#668a9f; border-radius:3px 3px 0 0}
+.plot div[data-focus=true] {background:var(--sea);outline:2px solid var(--ink);outline-offset:-2px}
+.plot i {position:absolute; height:100%;border-left:3px dashed #994106;box-shadow:-1px 0 white,1px 0 white}
+.axis {margin-top:.2rem!important}
+.actions,.find {max-width:100%}
+.find {position:relative}
+.find svg {position:absolute;top:14px;left:12px}
+.find input {padding-left:2.2rem}
+.root table {width:100%;border-collapse:collapse; font-size:.95rem}
+.root :is(th,td) {padding:.4rem .55rem; text-align:right; border-bottom:1px solid #dce6ec; vertical-align:middle}
+.root th:first-child {text-align:left}
+.root thead th {font-size:.85rem; color:var(--muted); background:#f2f7f9; padding-block:.7rem}
+.root th button {border:0; text-align:left; justify-content:start; color:var(--sea); text-decoration:underline; text-underline-offset:3px; padding:.15rem; background:transparent;gap:.15rem .65rem}
+.root small {font-size:.8rem;color:var(--muted);font-weight:500}
+.root tr[data-focus=true] {background:#e0f5ee}
+.root tr[data-focus=true] th {box-shadow:inset 4px 0 var(--sea)}
+.root summary {font-weight:700; padding-block:.7rem}
+@container (max-width: 810px){
+  .controls,.detail {grid-template-columns:1fr}
+  .cards,.controls,.detail {gap:.75rem}
+  .box,.cards>div {padding:1rem}
+}
+@container (max-width: 620px){
+  .cards {grid-template-columns:1fr}
+  .exploreTable :is(th,td):last-child {display:none}
+  .root :is(th,td) {padding:.45rem .2rem;font-size:.85rem}
+  .root th button {font-size:.86rem}
+  .exploreTable th:first-child {width:43%}
+  .root .actions:has(.find)>* {width:100%}
+  .find input {width:100%}
+  .plot {gap:1px}
+}
+.pair {display:flex;gap:1rem;flex-wrap:wrap;align-items:center;font-weight:600}
+.pairTable {table-layout:fixed}
+.pairTable th:first-child {width:35%}
+@container (max-width: 620px){
+  .pairTable th:first-child {width:31%}
+  .root .pairTable :is(th,td) {font-size:.81rem;padding:.45rem .15rem}
+}
