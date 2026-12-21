@@ -1,0 +1,21 @@
+# MapAble Accessibility and Liveability Observatory
+
+Open the existing [invited evidence preview](./social-public-evidence.md) with MAPABLE_PUBLIC_EVIDENCE=true. Select a layer, choose a polygon or use its matching keyboard button. Selection shows the underlying signals and proposed investigation. The Observatory always compares ten councils. The catchment filter below only changes the district cards. The three personal layers use the current example group in the [index](./community-benchmarks.md). Grey indicates missing or suppressed evidence. No names, coordinates of homes or example data are passed into funding ranks.
+
+## Geography and interpretation
+
+Source: Australian Bureau of Statistics, [ASGS 2021 LGA_GEN](https://geo.abs.gov.au/arcgis/rest/services/ASGS2021/LGA/MapServer/1), © Commonwealth of Australia, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Transformed to SVG. For reproduction use the layer query with the ten lga_code_2021 values from districts.ts, outSR=3857, maxAllowableOffset=90 and f=geojson. Flatten polygon rings with even-odd fill, translate to minimum x and maximum y, reverse y and scale both axes to 800 units wide, rounding each coordinate. Generalised shapes are for visual comparison only. The colour ramp uses five equal-width intervals from the smallest to largest available lower bound on the chosen layer. A uniform layer uses the middle shade.
+
+## Investigation priorities
+
+Use the existing [Census indicators](./community-benchmarks.md). Each signal gets 100 × (number of lower values + half the other tied values) / 9. Combine using the selected weights divided by their sum. Zero total stops prioritisation. The default assigns 40 to the count needing core assistance and 30 each to the proportion of dwellings without a vehicle and renter households paying over 30% of income. Counts favour larger populations. These historical context signals do not establish demand for a particular project. The highest contribution suggests where to start co-design. Equal contributions use display order. The top three are prompts for investigation only. Confirm current barriers with residents, site inspection, alternatives, cost, benefits, local priorities and ongoing maintenance before committing funds.
+
+## Trusted inspection input
+
+No live assessment data or signing keys ship with this preview. Only use generated test records in this environment. A designated reviewer must independently verify inspection evidence, publication permission, freshness and one current record per dwelling. A valid signature authenticates the supplied review statement. It cannot establish assessor competence, physical conditions, fit for a particular person or SDA compliance.
+
+The Node server reads OBSERVATORY_REVIEWER_PEM (trusted Ed25519 public key), OBSERVATORY_BATCH (exact UTF-8 JSON string) and OBSERVATORY_SIGNATURE (base64 signature of those bytes). Never include the private key. These are server-only settings for a small pilot. Check host configuration size limits. Remove the batch or rotate the trusted key to withdraw a release and invalidate relevant caches. Refresh open pages after withdrawals.
+
+The strict schema in verified-assessments.ts requires purpose mapable-inspections-v1, issued and expires as epoch milliseconds, and records. Each record contains a unique pseudonymous property token (32 lowercase hex characters), unique evidence reference (64 lowercase hex characters), council code, inspected and expires times in epoch milliseconds, reviewed=true, consent=aggregate and five values entry, bath, doors, circulation and toilet. Each is met, unmet or unknown. No other fields accepted. Batch validity is at most 30 days and inspection validity at most 365 days. One invalid record rejects the batch. The server suppresses groups below five homes as a prototype rule. Only per-council totals and batch dates reach the browser. Unknown checks widen the score range. Signed inspection results never replace personal evidence or drive public funding rankings. Assess disclosure and differencing risk before enabling real records.
+
+Run pnpm exec vitest run tests/observatory.test.ts and pnpm type-check from apps/web. Check keyboard navigation, stale and disabled feeds, multiple example groups and narrow screens before deployment.

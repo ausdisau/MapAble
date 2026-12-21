@@ -1,5 +1,8 @@
 "use client";
 
+import type { Verified } from "@/lib/social/verified-assessments";
+import { Observatory } from "./Observatory";
+
 import { DistrictIndex } from "./IndexCards";
 import { useState } from "react";
 import {
@@ -37,7 +40,7 @@ function Departure({area}:{area:District}) {
   </div>;
 }
 
-export function DistrictComparison({totals}:{totals:Record<string,number|null>}) {
+export function DistrictComparison({totals,verified=null}:{verified?:Verified|null;totals:Record<string,number|null>}) {
   const [sector,setSector]=useState<Sector>("Care");
   const [region,setRegion]=useState("All");
   const [order,sort]=useState("name");
@@ -48,6 +51,7 @@ export function DistrictComparison({totals}:{totals:Record<string,number|null>})
   });
   const field="ml-2 min-h-11 max-w-full rounded-lg border bg-white px-2";
   return <div className="space-y-3">
+    <Observatory verified={verified}/>
     <div className="flex flex-wrap gap-2">
       {(Object.keys(metrics) as Sector[]).map(k=>
         <button key={k} aria-pressed={sector===k} className={"min-h-11 rounded-xl border px-4 font-bold "+(sector===k?"bg-mapable-navy text-white":"bg-white")}
