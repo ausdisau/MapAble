@@ -1,0 +1,35 @@
+import { notFound } from "next/navigation";
+
+import { ShiftAvailability } from "@/components/care/ShiftAvailability";
+import { getCurrentUser } from "@/lib/auth/current-user";
+import {
+  mapablePublicEyebrowClass, mapablePublicLeadClass,
+  mapablePublicPageContainerClass, mapablePublicTitleClass,
+} from "@/lib/marketing/public-page-styles";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const metadata = {
+  title: "Shift availability preview | MapAble Care",
+  robots: { index: false, follow: false },
+};
+
+export default async function ShiftAvailabilityPage() {
+  if (process.env.MAPABLE_SHIFT_PREVIEW !== "true" || process.env.VERCEL_ENV === "production") notFound();
+  const user = await getCurrentUser();
+  const invited = process.env.MAPABLE_SHIFT_PREVIEW_USERS?.split(",").map(id => id.trim()).filter(Boolean);
+  if (!user || !invited?.includes(user.id)) notFound();
+
+  return (
+    <div className="bg-[#F6FBFC] text-mapable-navy">
+      <div className={mapablePublicPageContainerClass + " py-10 sm:py-14"}>
+        <div className="mb-8 max-w-3xl">
+          <p className={mapablePublicEyebrowClass}>MapAble Care · Simulation</p>
+          <h1 className={mapablePublicTitleClass + " mt-3"}>Shift availability</h1>
+          <p className={mapablePublicLeadClass}>Compare a sample week of care and check where workers may need backup. All teams, areas and schedules are fictional.</p>
+        </div>
+        <ShiftAvailability />
+      </div>
+    </div>
+  );
+}
