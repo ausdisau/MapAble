@@ -2,12 +2,13 @@
 
 import { defaults } from "@/lib/social/liveability";
 import type { Opportunities } from "@/lib/social/sample-opportunities";
+import { LiveabilitySearch } from "./LiveabilitySearch";
 import { ShiftOverlay } from "@/components/care/ShiftOverlay";
 import type { SampleTransit } from "@/lib/care/shift-overlay";
 import { useState } from "react";
 
 import {
-  areas, coverage, days, delivery, initial, interpret, needs, services, windows,
+  areas, coverage, days, delivery, initial, needs, services, windows,
   type Evidence, type Filter,
 } from "@/lib/care/shift-preview";
 import {
@@ -26,13 +27,12 @@ const field = "mt-1 min-h-11 w-full rounded-xl border border-slate-400 bg-white 
 const focus = "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-mapable-brand";
 const label = (day:number,time:number) => days[day] + " · " + windows[time] + (time === 4 ? " next day" : "");
 
-export function ShiftAvailability({transit,mapEnabled,jobs}:{jobs:Opportunities;transit:SampleTransit;mapEnabled:boolean}) {
+export function ShiftAvailability({transit,mapEnabled,jobs,aiEnabled}:{aiEnabled:boolean;jobs:Opportunities;transit:SampleTransit;mapEnabled:boolean}) {
   const [priorities,setPriorities] = useState(defaults);
   const [f,set] = useState<Filter>(initial);
   const [selected,pick] = useState(0);
   const [view,show] = useState("Grid");
-  const [query,ask] = useState("");
-  const [answer,say] = useState("Try “Weekend morning in Demo East with AAC”.");
+  const [answer,say] = useState("");
   const [draft,edit] = useState<string | null>(null);
   const [scheduled,plan] = useState("40");
   const [actual,record] = useState("28");
@@ -65,14 +65,7 @@ export function ShiftAvailability({transit,mapEnabled,jobs}:{jobs:Opportunities;
     } else if(q==="check travel" || q==="check backup") {
       const key = q==="check travel" ? "Travel" : "Backup";
       say(active ? label(active.day,active.time)+"\n"+(active.rows.map(r=>r.name+" · "+key+" "+(r.facts[key]===null?"unknown":r.facts[key]?"reported":"unavailable")).join("\n") || "No team evidence.") : "Select a window first.");
-    } else {
-      const next = interpret(f,raw);
-      if(next) {
-        update(next); changeView("Grid");
-        say([next.area,next.service,next.week,next.period,...next.required].join(" · ")+"\nOnly recognised terms were applied. Check filters before using these results.");
-      } else say("Try a demo area, service, time band or requirement. Use the filters for exact choices.");
     }
-    ask("");
   }
   function slotButton(c:typeof slots[number]) {
     const id = c.time*7+c.day;
@@ -84,6 +77,16 @@ export function ShiftAvailability({transit,mapEnabled,jobs}:{jobs:Opportunities;
     </button>;
   }
   return <div className="space-y-6">
+    <LiveabilitySearch enabled={aiEnabled} transit={transit} jobs={jobs} shortcut={prompt} answer={answer}
+      clearAnswer={()=>say("")}
+      state={{filter:f,priorities,day:(active ?? slots[0]).day,time:(active ?? slots[0]).time}}
+      apply={next=>{
+        setPriorities(next.priorities);
+        update(next.filter);
+        pick(next.time*7+next.day);
+        changeView("Grid");
+        say("");
+      }}/>
     <section className={card} aria-label="Filter shift evidence">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {select("area","Area",areas)}
@@ -98,7 +101,7 @@ export function ShiftAvailability({transit,mapEnabled,jobs}:{jobs:Opportunities;
             <input className="h-5 w-5" type="checkbox" checked={f.required.includes(n)}
               onChange={e=>update({...f,required:e.target.checked?[...f.required,n]:f.required.filter(v=>v!==n)})}/>{n}
           </label>)}
-          <button className={secondary} onClick={()=>prompt("reset")}>Reset filters</button>
+          <button className={secondary} onClick={()=>update(initial)}>Reset filters</button>
         </div>
       </fieldset>
     </section>
@@ -168,17 +171,7 @@ export function ShiftAvailability({transit,mapEnabled,jobs}:{jobs:Opportunities;
             {draft!==null&&<label className="mt-3 block">Editable draft · no sending<textarea className={field} rows={8} value={draft} onChange={e=>edit(e.target.value)}/></label>}
           </>:<p>No windows to review.</p>}
         </section>
-        <section className={card}>
-          <h2 className="text-xl">Care Search Assistant</h2>
-          <p className="my-2 text-sm">Local commands only. Use fictional details.</p>
-          <div className="flex flex-wrap gap-2">{["Find gaps","Compare areas","Check travel","Check backup"].map(q=>
-            <button key={q} className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm font-bold" onClick={()=>prompt(q)}>{q}</button>)}</div>
-          <p role="status" className="my-3 whitespace-pre-line rounded-xl bg-mapable-surface p-3">{answer}</p>
-          <form onSubmit={e=>{e.preventDefault();prompt(query);}}>
-            <label>Describe a shift<input className={field} maxLength={160} autoComplete="off" value={query} onChange={e=>ask(e.target.value)}/></label>
-            <button className={primary+" mt-3"}>Apply to map</button>
-          </form>
-        </section>
+
       </div>
     </div>
   </div>;

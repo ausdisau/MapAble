@@ -1,5 +1,6 @@
 "use client";
 
+import { limits } from "@/lib/social/search-intent";
 import { criteria, defaults, domains, groups, labels, type Priorities } from "@/lib/social/liveability";
 import type { Comparison } from "@/lib/social/compare-areas";
 import { mapablePublicSecondaryButtonClass } from "@/lib/marketing/public-page-styles";
@@ -20,9 +21,9 @@ export function PrioritiesPanel({p,change,requireCare}:{
     <h3 className="text-xl font-bold">My liveability priorities</h3>
     <p>Compare fictional areas for this shift. These example settings stay in this page until reset or reload. No personal details are needed.</p>
     <div className="grid gap-3 sm:grid-cols-3">
-      {limit("rent","Maximum weekly rent (A$)",[250,300,350,400,450,500,550,600,650,700,800,900,1000])}
-      {limit("minutes","One-way commute (minutes)",[15,30,45,60,90,120])}
-      {limit("radius","Stop radius (metres)",[250,500,800,1000])}
+      {limit("rent","Maximum weekly rent (A$)",limits.rent)}
+      {limit("minutes","One-way commute (minutes)",limits.minutes)}
+      {limit("radius","Stop radius (metres)",limits.radius)}
     </div>
     <fieldset>
       <legend className="font-bold">Essentials</legend>
