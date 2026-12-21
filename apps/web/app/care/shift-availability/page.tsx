@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { EvidencePanel } from "@/components/care/EvidencePanel";
 import { sampleOpportunities } from "@/lib/social/sample-opportunities";
 import { isCareTransportMapEnabled } from "@/lib/config/care-transport-map";
 import { MockGtfsAdapter } from "@/lib/transport/public-transit/gtfs-adapter";
@@ -29,6 +31,8 @@ export default async function ShiftAvailabilityPage() {
           <h1 className={mapablePublicTitleClass + " mt-3"}>Liveability and shift availability</h1>
           <p className={mapablePublicLeadClass}>Compare care, housing, transport and work around your priorities. All areas, shifts, homes and jobs are fictional.</p>
         </div>
+        {process.env.MAPABLE_PUBLIC_EVIDENCE === "true" &&
+          <Suspense fallback={<p role="status">Checking public sources…</p>}><EvidencePanel/></Suspense>}
         <ShiftAvailability aiEnabled={assistantEnabled()} jobs={sampleOpportunities} transit={await sampleTransit(new MockGtfsAdapter())}
           mapEnabled={isCareTransportMapEnabled() && process.env.MAP_INTEGRATION_ENABLED === "true" && process.env.OPENSTREETMAP_ENABLED === "true"} />
       </div>
