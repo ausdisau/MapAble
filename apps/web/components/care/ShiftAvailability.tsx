@@ -1,5 +1,7 @@
 "use client";
 
+import { ShiftOverlay } from "@/components/care/ShiftOverlay";
+import type { SampleTransit } from "@/lib/care/shift-overlay";
 import { useState } from "react";
 
 import {
@@ -22,7 +24,7 @@ const field = "mt-1 min-h-11 w-full rounded-xl border border-slate-400 bg-white 
 const focus = "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-mapable-brand";
 const label = (day:number,time:number) => days[day] + " · " + windows[time] + (time === 4 ? " next day" : "");
 
-export function ShiftAvailability() {
+export function ShiftAvailability({transit,mapEnabled}:{transit:SampleTransit;mapEnabled:boolean}) {
   const [f,set] = useState<Filter>(initial);
   const [selected,pick] = useState(0);
   const [view,show] = useState("Grid");
@@ -97,6 +99,12 @@ export function ShiftAvailability() {
         </div>
       </fieldset>
     </section>
+    {active ? <ShiftOverlay filter={f} day={active.day} time={active.time} transit={transit} enabled={mapEnabled}
+      choose={area=>{
+        update({...f,area});
+        pick(active.time*7+active.day);
+        changeView("Grid");
+      }}/> : <p>Choose Grid or List to compare a shift across areas.</p>}
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0 space-y-6">
         <section className={card}>

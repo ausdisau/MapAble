@@ -1,3 +1,6 @@
+import { isCareTransportMapEnabled } from "@/lib/config/care-transport-map";
+import { MockGtfsAdapter } from "@/lib/transport/public-transit/gtfs-adapter";
+import { sampleTransit } from "@/lib/care/shift-overlay";
 import { notFound } from "next/navigation";
 
 import { ShiftAvailability } from "@/components/care/ShiftAvailability";
@@ -28,7 +31,8 @@ export default async function ShiftAvailabilityPage() {
           <h1 className={mapablePublicTitleClass + " mt-3"}>Shift availability</h1>
           <p className={mapablePublicLeadClass}>Compare a sample week of care and check where workers may need backup. All teams, areas and schedules are fictional.</p>
         </div>
-        <ShiftAvailability />
+        <ShiftAvailability transit={await sampleTransit(new MockGtfsAdapter())}
+          mapEnabled={isCareTransportMapEnabled() && process.env.MAP_INTEGRATION_ENABLED === "true" && process.env.OPENSTREETMAP_ENABLED === "true"} />
       </div>
     </div>
   );

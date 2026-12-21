@@ -1,3 +1,5 @@
+import { createAvailabilityBodySchema } from "@/lib/validation/org-transport";
+
 export const areas = ["Demo North", "Demo East", "Demo South"];
 export const services = ["Personal care", "Community access", "Domestic assistance", "Support coordination"];
 export const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -26,10 +28,38 @@ const offers: Offer[] = [
     facts: { AAC:true, Mobility:false, Backup:true, Travel:true } }
 ];
 
+// Fictional recurring week in Sydney time. Keep roster identifiers out of map features.
+export const bounds = [[360,540],[540,720],[720,1020],[1020,1320],[1320,1800]];
+const conflicts = [{ team:"Demo team A", day:1, start:600, end:660 }];
+
+export function blocked(team: string, day: number, time: number) {
+  const [start,end] = bounds[time];
+  return conflicts.some(b => b.team === team && b.day === day && b.start < end && b.end > start);
+}
+
+function clock(minutes:number) {
+  return String(Math.floor(minutes / 60) % 24).padStart(2,"0")+":"+String(minutes % 60).padStart(2,"0");
+}
+
+// Convert positive fixtures to MapAble availability windows once. No roster API requests.
+const roster = offers.flatMap(team => team.schedule.flatMap((row,time) =>
+  [...row].flatMap((value,day) => value !== "Y" ? [] : [createAvailabilityBodySchema.parse({
+    organisationId:"simulation", workerProfileId:team.name, timezone:"Australia/Sydney",
+    dayOfWeek:days[day].toUpperCase(), startTime:clock(bounds[time][0]), endTime:clock(bounds[time][1]),
+  })])
+));
+
+function scheduled(team:Offer, day:number, time:number) {
+  if (blocked(team.name,day,time) || team.schedule[time][day] === "N") return "N";
+  const [start,end] = bounds[time];
+  return roster.some(w => w.workerProfileId === team.name && w.dayOfWeek === days[day].toUpperCase() &&
+    w.startTime === clock(start) && w.endTime === clock(end)) ? "Y" : "?";
+}
+
 export function inspect(f: Filter, day: number, time: number) {
   const rows = offers.filter(o => o.regions.includes(areas.indexOf(f.area)) &&
     o.tasks.includes(services.indexOf(f.service))).map(o => {
-    const window = o.schedule[time]?.[day] ?? "?";
+    const window = scheduled(o,day,time);
     const facts = { ...o.facts, Travel: time === 4 ? null : o.facts.Travel };
     const failed = f.required.filter(k => facts[k] === false);
     const missing = f.required.filter(k => facts[k] == null);
