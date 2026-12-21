@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assess,profile,fixtures} from './engine.mjs';
+const r=fixtures.map(p=>assess(p,profile));
+test('eligible synthetic candidate',()=>assert.equal(r[0].status,'candidate'));
+test('unknown measurements never pass',()=>assert.equal(r[1].status,'needs_verification'));
+test('rent ceiling',()=>assert.ok(r[2].gates.includes('Above rent ceiling')));
+test('step-free gate',()=>assert.ok(r[3].gates.includes('Step-free entry')));
+test('move deadline',()=>assert.ok(r[4].gates.includes('Available too late')));
+test('no certification',()=>assert.ok(r.every(x=>x.synthetic&&x.certification==='not assessed')));
+test('missing rent',()=>assert.equal(assess({...fixtures[0],rent:null},profile).status,'needs_verification'));
+test('missing entry',()=>assert.equal(assess({...fixtures[0],stepFree:null},profile).status,'needs_verification'));
