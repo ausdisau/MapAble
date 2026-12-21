@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "0.1",
+  "status": "proposal",
+  "defaultEnabled": false,
+  "execution": "read-only",
+  "dataPolicy": "synthetic fixtures only until approval",
+  "capabilities": [
+    {
+      "id": "access_find",
+      "title": "Find accessible places",
+      "anchor": "apps/web/app/api/access/search/route.ts",
+      "state": "source_present_not_externally_enabled",
+      "scope": "access:read",
+      "result": "publication-approved accessibility evidence and unknowns"
+    },
+    {
+      "id": "provider_find",
+      "title": "Find disability services",
+      "anchor": "apps/web/app/api/providers",
+      "state": "source_family_present_review_required",
+      "scope": "providers:read",
+      "result": "published provider information, availability unknown unless verified"
+    },
+    {
+      "id": "transport_advisory",
+      "title": "Compare accessible journey options",
+      "anchor": "apps/web/app/api/transport",
+      "state": "source_family_present_review_required",
+      "scope": "transport:read",
+      "result": "advisory options; no booking"
+    },
+    {
+      "id": "jobs_find",
+      "title": "Find published employment opportunities",
+      "anchor": "apps/web/app/api/jobs/route.ts",
+      "state": "authenticated_source_present_projection_required",
+      "scope": "jobs:read",
+      "result": "published-only fields with source and timestamp"
+    },
+    {
+      "id": "careos_framework",
+      "title": "Explain CareOS and simulate continuity",
+      "anchor": "apps/web/mcp/careos/server.ts",
+      "state": "local_mcp_present_remote_review_required",
+      "scope": "careos:read",
+      "result": "framework and synthetic continuity; no participant records"
+    },
+    {
+      "id": "housing_match",
+      "title": "Compare housing accessibility",
+      "anchor": "separate synthetic housing proof-of-concept branch",
+      "state": "prototype_only",
+      "scope": "housing:read",
+      "result": "synthetic fixtures; no live listings or formal SDA certification"
+    }
+  ],
+  "requiredOutput": [
+    "mode",
+    "evidence_state",
+    "source",
+    "limitations",
+    "next_step"
+  ],
+  "unavailableResponse": "Not connected or not authorized; no live result inferred."
+}
