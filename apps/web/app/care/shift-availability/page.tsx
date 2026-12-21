@@ -28,12 +28,12 @@ export default async function ShiftAvailabilityPage() {
       <div className={mapablePublicPageContainerClass + " py-10 sm:py-14"}>
         <div className="mb-8 max-w-3xl">
           <p className={mapablePublicEyebrowClass}>MapAble Care · Simulation</p>
-          <h1 className={mapablePublicTitleClass + " mt-3"}>Liveability and shift availability</h1>
+          <h1 className={mapablePublicTitleClass + " mt-3"}>Accessibility and liveability</h1>
           <p className={mapablePublicLeadClass}>Compare care, housing, transport and work around your priorities. The regional figures are public statistics. The separate search uses fictional areas, shifts, homes and jobs.</p>
         </div>
-        {process.env.MAPABLE_PUBLIC_EVIDENCE === "true" &&
-          <Suspense fallback={<p role="status">Checking public sources…</p>}><EvidencePanel/></Suspense>}
-        <ShiftAvailability benchmarks={process.env.MAPABLE_PUBLIC_EVIDENCE === "true"} aiEnabled={assistantEnabled()} jobs={sampleOpportunities} transit={await sampleTransit(new MockGtfsAdapter())}
+        <ShiftAvailability dashboard={process.env.MAPABLE_PUBLIC_EVIDENCE === "true" ?
+          <Suspense fallback={<p role="status">Checking public sources…</p>}><EvidencePanel/></Suspense> : null}
+          benchmarks={process.env.MAPABLE_PUBLIC_EVIDENCE === "true"} aiEnabled={assistantEnabled()} jobs={sampleOpportunities} transit={await sampleTransit(new MockGtfsAdapter())}
           mapEnabled={isCareTransportMapEnabled() && process.env.MAP_INTEGRATION_ENABLED === "true" && process.env.OPENSTREETMAP_ENABLED === "true"} />
       </div>
     </div>

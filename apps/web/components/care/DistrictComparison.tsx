@@ -1,5 +1,6 @@
 "use client";
 
+import { DistrictIndex } from "./IndexCards";
 import { useState } from "react";
 import {
   descriptions, districts, g18, metrics, vacancies, type District, type Sector,
@@ -63,6 +64,7 @@ export function DistrictComparison({totals}:{totals:Record<string,number|null>})
     </div>
     <p role="status" className="font-bold">{sector} · {rows.length} councils · ABS Census 2021</p>
     <p>{notes[sector]}</p>
+    <p>MapAble index · Compare the homes you enter under your current shift and priorities. Only your examples contribute. Directory listings and population statistics do not establish personal access. Select Grid if no shift is visible.</p>
     {sector==="Employment" && <p><a className="underline" href={vacancies}>Jobs and Skills Australia · November 2026 (DOCX)</a> · NSW recorded about 59,900 online job ads.</p>}
     <div className="grid gap-3 md:grid-cols-2">
       {rows.map(area=><article className="rounded-xl border border-slate-300 p-4" key={area.id}>
@@ -73,6 +75,7 @@ export function DistrictComparison({totals}:{totals:Record<string,number|null>})
         </div>)}</dl>
         {sector==="Care" && <p className="mt-3"><a className="underline" href={sources.directory}>NDIS participants · September 2026</a> · {totals[area.id]?.toLocaleString("en-AU") ?? "Unverified"}</p>}
         {sector==="Transport" && <Departure area={area}/>}
+        <DistrictIndex area={area}/>
       </article>)}
     </div>
     <p className="text-sm">Source · Australian Bureau of Statistics, Census 2021 QuickStats and <a className="underline" href={g18}>G18 v1.0.0 (CSV)</a>. G18 saved response retrieved 28 November 2026 UTC. QuickStats and station directory checked 22 December 2026. © Commonwealth of Australia · <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>

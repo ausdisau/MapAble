@@ -1,8 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { districts } from "@/lib/social/districts";
-import { accessKeys,aggregate,blankHome,community,evaluateHome,type Home } from "@/lib/social/benchmarks";
+import { useRef, useState, type ReactNode } from "react";
+import { CouncilContext, IndexCards } from "./IndexCards";
+import { councilIndex,extraChecks,indexFor } from "@/lib/social/access-index";
+import type { Physical } from "@/lib/social/benchmarks";
+import { districts, type District } from "@/lib/social/districts";
+import { blankHome,community,evaluateHome,type Home } from "@/lib/social/benchmarks";
 import { criteria,labels,type Evidence,type Priorities } from "@/lib/social/liveability";
 import { mapablePublicCardClass, mapablePublicSecondaryButtonClass as button } from "@/lib/marketing/public-page-styles";
 
@@ -12,21 +15,32 @@ function span(low:number|null,high:number|null) {
   return (low===high?Math.round(low):Math.floor(low)+"–"+Math.ceil(high))+" / 100";
 }
 
-export function Benchmarks({priorities,context,requireCare,shift}:{
-  priorities:Priorities; context:string; requireCare:boolean; shift:string;
+export function Benchmarks({priorities,context,requireCare,shift,dashboard}:{
+  priorities:Priorities; context:string; requireCare:boolean; shift:string; dashboard:ReactNode;
 }) {
   const seq=useRef(1);
   const [homes,setHomes]=useState<Home[]>(()=>[blankHome(1,districts[0].id,context)]);
   const [selected,select]=useState(1);
   const [regional,scope]=useState(false);
-  const rows=homes.map(h=>evaluateHome(h,priorities,context,requireCare));
+  const [mandatory,setMandatory]=useState<Physical[]>([]);
+  const editor=useRef<HTMLHeadingElement>(null);
+  const rows=homes.map(h=>evaluateHome(h,priorities,context,requireCare,mandatory));
+  const entries=councilIndex(rows);
+  function open(target:District) {
+    const existing=homes.find(h=>h.council===target.id);
+    if(existing) select(existing.id);
+    else if(homes.length<12) {
+      const next=blankHome(++seq.current,target.id,context);
+      setHomes([...homes,next]); select(next.id);
+    }
+    editor.current?.focus();
+  }
   const current=rows.find(r=>r.home.id===selected) ?? rows[0];
   const {home,facts,result}=current;
   const comparison=community(home.council,regional);
   if(!comparison) return null;
   const {area,metrics,peers}=comparison;
   const cohort=rows.filter(r=>peers.some(a=>a.id===r.home.council));
-  const stats=aggregate(cohort);
   function replace(patch:Partial<Home>) {
     setHomes(homes.map(h=>h.id===home.id?{...h,...patch}:h));
   }
@@ -35,8 +49,12 @@ export function Benchmarks({priorities,context,requireCare,shift}:{
     setHomes(reset?[next]:[...homes,next]);
     select(next.id);
   }
-  return <section className={mapablePublicCardClass+" space-y-4"}>
-    <h2 className="text-2xl">Compare homes and communities</h2>
+  return <CouncilContext.Provider value={shift?{entries,open,full:homes.length>=12}:null}>
+    {dashboard}
+    <section hidden={!shift} className={mapablePublicCardClass+" space-y-4"}>
+    <h2 className="text-2xl" ref={editor} tabIndex={-1}>MapAble Accessibility and Liveability Index</h2>
+    <p>Community checks cover shift coverage, stop distance, service hours, route access and a nearby accessible venue. Property checks cover entry, shower, doorways, circulation and toilet access. Each check counts equally within its group. Personal liveability uses your weights and essentials.</p>
+    <p>Ranges show the lowest and highest possible match if unknown checks fail or pass. A group with no known checks stays unknown. A high access score cannot override an essential conflict.</p>
     <p>Choose the council for each example home. Use fictional details only. Entries stay in this page until cleared or reloaded. The example map and public statistics never fill in property evidence.</p>
     <div className="flex flex-wrap gap-2">
       {homes.map(h=><button key={h.id} className={button} aria-pressed={h.id===home.id}
@@ -49,7 +67,7 @@ export function Benchmarks({priorities,context,requireCare,shift}:{
     </div>
     <div className="grid gap-3 md:grid-cols-2">
       <label>Council for Home {home.id}
-        <select className={input} value={home.council} onChange={e=>{if((!home.rent && criteria.every(k=>home.facts[k]==="Unknown")) || window.confirm("Change council and clear this home’s checks?")) replace(blankHome(home.id,e.target.value,context));}}>
+        <select className={input} value={home.council} onChange={e=>{if((!home.rent && !home.physical && criteria.every(k=>home.facts[k]==="Unknown")) || window.confirm("Change council and clear this home’s checks?")) replace(blankHome(home.id,e.target.value,context));}}>
           {districts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
         Changing council resets this home's evidence.
@@ -85,30 +103,48 @@ export function Benchmarks({priorities,context,requireCare,shift}:{
         </select>
       </label>)}
     </div>
-    <p role="status">Home {home.id} · {result.status} · {span(result.range?.low??null,result.range?.high??null)} · {current.met} of 5 access checks met, {current.missing} unknown</p>
+    <fieldset>
+      <legend className="font-bold">Additional property checks</legend>
+      <p>Mark any essential for all examples. These three checks affect the property index and can block personal scoring. They carry no extra preference weight.</p>
+      <div className="grid gap-3 md:grid-cols-3">
+        {(Object.keys(extraChecks) as Physical[]).map(k=><div key={k}>
+          <label>{extraChecks[k]}
+            <select className={input} value={home.physical?.[k]??"Unknown"}
+              onChange={e=>replace({physical:{...home.physical,[k]:e.target.value as Evidence}})}>
+              {["Unknown","Met","Unmet"].map(v=><option key={v}>{v}</option>)}
+            </select>
+          </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" className="h-5 w-5" checked={mandatory.includes(k)}
+              aria-label={"Essential for all homes — "+extraChecks[k]}
+              onChange={e=>setMandatory(e.target.checked?[...mandatory,k]:mandatory.filter(x=>x!==k))}/>Essential for all homes
+          </label>
+        </div>)}
+      </div>
+    </fieldset>
+    <h3 className="text-xl font-bold">{area.name} · Home {home.id}</h3>
+    <IndexCards index={indexFor([current])}/>
+    {current.physicalBlocks.map(k=><p key={k}>{extraChecks[k]} — {home.physical?.[k]??"Unknown"} · essential</p>)}
+    <p role="status">Home {home.id} · {result.status} · {span(result.range?.low??null,result.range?.high??null)}</p>
     {result.failed.length>0 && <p>Essential conflicts — {result.failed.map(k=>labels[k]).join(", ")}</p>}
     {result.missing.length>0 && <p>Verify before scoring — {result.missing.map(k=>labels[k]).join(", ")}</p>}
     <h3 className="text-xl font-bold">Your comparison group · {cohort.length} homes</h3>
-    <p>Access checks — {accessKeys.map(k=>labels[k]).join(", ")}. These are self-reported features, not an accessibility certification.</p>
-    <p>{stats.confirmed} met · {stats.total-stats.confirmed-stats.unknown} unmet · {stats.unknown} unknown.
-      {" "}Median liveability match for {stats.scored} scored homes — {stats.scored<2?"requires two scored homes":span(stats.low,stats.high)}.
-      {" "}Ranges show uncertainty in optional checks. Unscored homes remain visible.</p>
+    <IndexCards index={indexFor(cohort)}/>
+    <p>Only example evidence contributes. These checks cannot certify accessibility.</p>
     <ul>{cohort.map(r=><li key={r.home.id} className="border-t py-2">
       <button className={button} onClick={()=>select(r.home.id)}>Review Home {r.home.id}</button>
-      {" "}{districts.find(a=>a.id===r.home.council)?.name} · {r.met}/5 met · {r.missing} unknown · {r.result.status} · {span(r.result.range?.low??null,r.result.range?.high??null)}
+      {" "}{districts.find(a=>a.id===r.home.council)?.name} · {r.result.status} · {span(r.result.range?.low??null,r.result.range?.high??null)}
     </li>)}</ul>
     <details>
       <summary className="min-h-11 cursor-pointer font-bold">Group your homes by council</summary>
       {peers.map(peer=>{
         const group=cohort.filter(r=>r.home.council===peer.id);
         if(!group.length) return null;
-        const a=aggregate(group);
-        return <p className="border-t py-2" key={peer.id}><strong>{peer.name} · {group.length} homes</strong>
-          {" "}· {a.confirmed}/{a.total} access checks met · {a.unknown} unknown · {a.scored} scored
-          {" "}· Median {a.scored>=2?span(a.low,a.high):"requires two scored homes"}</p>;
+        return <div className="border-t py-2" key={peer.id}><strong>{peer.name} · {group.length} homes</strong>
+          <IndexCards index={indexFor(group)}/></div>;
       })}
     </details>
     <p>Only homes you entered contribute to this group. It does not represent the local market.</p>
-    <button className={button} onClick={()=>{if(window.confirm("Clear all home examples?")) add(true);}}>Clear all home examples</button>
-  </section>;
+    <button className={button} onClick={()=>{if(window.confirm("Clear all home examples?")) {add(true);setMandatory([]);}}}>Clear all home examples</button>
+  </section></CouncilContext.Provider>;
 }

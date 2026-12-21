@@ -19,10 +19,29 @@ Source: Australian Bureau of Statistics, Census 2021 All persons QuickStats, © 
 - [Parramatta](https://www.abs.gov.au/census/find-census-data/quickstats/2021/LGA16260)
 - [Canterbury-Bankstown](https://www.abs.gov.au/census/find-census-data/quickstats/2021/LGA11570)
 
-## Sample interpretation
+## MapAble Accessibility and Liveability Index · pilot 1
 
-Each home contributes five access checks covering entry, shower, stop radius, route and workplace entry. Report met, unmet and unknown counts together. These measures include the surrounding journey and workplace. They cannot establish SDA compliance or actual service availability. Liveability uses the existing six participant weights and twelve criteria. Any failed or unknown essential blocks a score. A mandatory care filter forces shift evidence. Optional unknowns produce a lower and upper match. Aggregate each endpoint separately, with at least two scored homes before showing the median. Unscored examples remain in access totals. An empty example contributes unknown checks until completed or removed. No market inference or ranking of residents is supported.
+The existing dashboard now shows all three measures for each LGA with examples. Use Add example or Review example on a council card to open the editor. Choose the grid if the gaps view contains no selected shift. The comparison group selector controls the peer benchmark. The separate dashboard catchment and sort controls change which cards are visible.
 
-Changes to shift, care filters or travel limits make prior time-sensitive evidence inapplicable. Review it again. Changing council clears the selected example after confirmation if populated. Updating weights or budget recalculates scores without altering observations.
+- Community accessibility measures five conditions for the chosen shift and home location. These are care coverage, stop radius, service hours at both ends of the shift, route access and a nearby accessible community venue.
+- Property accessibility measures step-free entry, roll-in shower, suitable doorway clearances, circulation space and toilet transfer access.
+- Personal liveability uses the existing six participant weights and twelve criteria. Extra physical checks can be mandatory for all example homes without changing preference weights. A conflict or missing essential blocks scoring. This is a participant preference comparison, with no clinical or regulatory validation.
 
-From apps/web run pnpm exec vitest run tests/community-benchmarks.test.ts tests/social-districts.test.ts tests/social-liveability.test.ts and pnpm type-check. Check keyboard navigation, mobile layout, cancellation of resets, the grouped view and unchanged chat request payloads in a browser.
+For each accessibility measure, count each check once per example. Lower bound = 100 × met / total. Upper bound = 100 × (met + unknown) / total. Display unknown when all evidence is missing. Group results pool checks across example homes. Do not infer community-wide conditions. A blank example contributes unknown observations. For personal scores show the individual result if only one is scored, otherwise show medians of the lower and upper bounds. Show the number scored and retain excluded examples for review. The three measures are never summed. Population statistics, station listings and NDIS counts are excluded from scoring.
+
+Reference station listings checked on 22 December 2026. TfNSW lists lifts, wheelchair accessible toilets, hearing loops, tactile surfaces and wheelchair boarding assistance. Some toilets require an MLAK. Check actual service and operating status separately.
+
+- [West Ryde Station](https://transportnsw.info/stop?q=10101201)
+- [Gordon Station](https://transportnsw.info/stop?q=10101121)
+- [Hornsby Station](https://transportnsw.info/stop?q=207720)
+- [Chatswood Station](https://transportnsw.info/stop?q=206710)
+- [Rhodes Station](https://transportnsw.info/stop?q=10101203)
+- [Ashfield Station](https://transportnsw.info/stop?q=213110)
+- [Central Station](https://transportnsw.info/stop?q=200060)
+- [Blacktown Station](https://transportnsw.info/stop?q=214810)
+- [Parramatta Station](https://transportnsw.info/stop?q=215020)
+- [Bankstown Station](https://transportnsw.info/stop?q=220010)
+
+Changing a shift, required support filters, stop radius or commute limit invalidates context-dependent observations. Clearing examples clears the extra physical requirements. No home inputs are added to network payloads by this index.
+
+Run pnpm exec vitest run tests/access-index.test.ts tests/community-benchmarks.test.ts tests/social-liveability.test.ts and pnpm type-check from apps/web. Verify all ten council buttons by keyboard, review mandatory unknowns and compare two examples in one LGA. Check the server-rendered evidence slot with the public evidence flag on and off.

@@ -44,13 +44,14 @@ export function community(id:string, regional:boolean) {
 }
 
 export const accessKeys:Criterion[]=["entry","bath","stop","route","workplace"];
-export type Home = {id:number; council:string; rent:string; facts:EvidenceSet; context:string};
+export type Physical = "doors"|"circulation"|"toilet";
+export type Home = {id:number; council:string; rent:string; facts:EvidenceSet; context:string; physical?:Partial<Record<Physical,EvidenceSet["entry"]>>};
 export function blankHome(id:number,council:string,context:string):Home {
   const facts=Object.fromEntries(criteria.map(k=>[k,"Unknown"])) as EvidenceSet;
   return {id,council,context,rent:"",facts};
 }
 
-export function evaluateHome(home:Home,p:Priorities,context:string,requireCare:boolean) {
+export function evaluateHome(home:Home,p:Priorities,context:string,requireCare:boolean,mandatory:Physical[]=[]) {
   const facts={...home.facts};
   if(home.context!==context) {
     for(const k of ["shift","stop","hours","route","commute"] as const) facts[k]="Unknown";
@@ -58,10 +59,15 @@ export function evaluateHome(home:Home,p:Priorities,context:string,requireCare:b
   facts.rent=evidence(/^\d{1,5}$/.test(home.rent)?Number(home.rent)<=p.rent:null);
   const met=accessKeys.filter(k=>facts[k]==="Met").length;
   const missing=accessKeys.filter(k=>facts[k]==="Unknown").length;
-  return {home,facts,met,missing,result:assess(facts,p,requireCare)};
+  const base=assess(facts,p,requireCare);
+  const physicalBlocks=mandatory.filter(k=>home.physical?.[k]!=="Met");
+  const conflict=physicalBlocks.some(k=>home.physical?.[k]==="Unmet");
+  const result=physicalBlocks.length ? {...base,range:null,
+    status:conflict || base.failed.length ? "Essential conflict" : "Verify essentials"} : base;
+  return {home,facts,met,missing,result,physicalBlocks};
 }
 
-type Evaluated = ReturnType<typeof evaluateHome>;
+export type Evaluated = ReturnType<typeof evaluateHome>;
 export function aggregate(rows:Evaluated[]) {
   const ranges=rows.flatMap(r=>r.result.range?[r.result.range]:[]);
   const total=rows.length*accessKeys.length;
