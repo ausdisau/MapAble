@@ -46,7 +46,7 @@ function cells(line:string) {
   return [...out,cell.trim()];
 }
 
-export function participants(csv:string) {
+export function participants(csv:string, council="Ryde") {
   const lines=csv.trim().split(/\r?\n/);
   const header=cells(lines.shift() ?? "").map(x=>x.toLowerCase().replace(/[^a-z0-9]/g,""));
   const index=(names:string[])=>header.findIndex(x=>names.includes(x));
@@ -56,7 +56,7 @@ export function participants(csv:string) {
   const date=index(["date","reportdate","asatdate","quarter","rptdt","rptdate"]);
   if(Math.min(area,state,total)<0) return null;
   const rows=lines.map(cells).filter(r=>r.length===header.length &&
-    /^(NSW|New South Wales)$/i.test(r[state]) && /^Ryde(?: \(C\))?$/i.test(r[area]) &&
+    /^(NSW|New South Wales)$/i.test(r[state]) && r[area].replace(/\s+\((C|A|S|M)\)$/i,"").toLowerCase()===council.toLowerCase() &&
     (date<0 || /^(30\/09\/2026|2026-09-30|30-SEP-26|2026Q3|Sep-26)$/i.test(r[date])));
   return rows.length===1 ? count(rows[0][total]) : null;
 }

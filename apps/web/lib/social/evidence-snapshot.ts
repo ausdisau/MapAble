@@ -1,7 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import { isTfnswTripPlannerAvailable, tfnswConfig } from "@/lib/config/tfnsw";
 import { getDeparturesAtStop } from "@/lib/tfnsw/trip-planner-service";
-import { census, nextDeparture, participants, release, sources } from "./public-evidence";
+import type { District } from "./districts";
+import { nextDeparture, participants, release, sources } from "./public-evidence";
 
 async function read(url:string) {
   const res=await fetch(url,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(7500)});
@@ -20,11 +21,10 @@ async function read(url:string) {
 
 async function ndis() {
   if(!release(await read(sources.directory))) return null;
-  return {count:await read(sources.participants).then(participants).catch(()=>null)};
+  return read(sources.participants).catch(()=>"");
 }
 
-async function board() {
-  const stopId=process.env.MAPABLE_SOCIAL_STOP_ID ?? "";
+export async function board(stopId:string) {
   if(!isTfnswTripPlannerAvailable() || !/^\d{5,12}$/.test(stopId) ||
     tfnswConfig.baseUrl!=="https://api.transport.nsw.gov.au") return null;
   const parts=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",hourCycle:"h23",
@@ -51,10 +51,12 @@ async function sandbox() {
   } finally {await db.$disconnect();}
 }
 
-export async function evidenceSnapshot() {
-  const [abs,care,transport,demo]=await Promise.all([
-    read(sources.census).then(census).catch(()=>null),ndis().catch(()=>null),
-    board().catch(()=>null),sandbox().catch(()=>null),
-  ]);
-  return {abs,care,transport,demo,checked:new Date().toISOString()};
+export async function evidenceSnapshot(areas:District[]) {
+  const [csv,demo]=await Promise.all([ndis().catch(()=>null),sandbox().catch(()=>null)]);
+  const totals:Record<string,number|null>={};
+  for(const area of areas) {
+    try { totals[area.id]=csv ? participants(csv,area.name) : null; }
+    catch { totals[area.id]=null; }
+  }
+  return {totals,demo,checked:new Date().toISOString()};
 }

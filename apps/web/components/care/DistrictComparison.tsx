@@ -1,0 +1,80 @@
+"use client";
+
+import { useState } from "react";
+import {
+  descriptions, districts, g18, metrics, vacancies, type District, type Sector,
+} from "@/lib/social/districts";
+import { sources } from "@/lib/social/public-evidence";
+
+const notes = {
+  Care:"Unpaid help includes assistance given in the two weeks before Census night. Neither carers nor NDIS participants count available paid shifts.",
+  Transport:"One reference station per council. The TfNSW directory lists lifts at these stations. Check outages, paths and return services separately. Census travel reflects pandemic conditions.",
+  Employment:"Resident counts describe the labour market. Job ads below cover the whole state. No local openings or adjustments have been verified.",
+  Housing:"Rented stock includes occupied rentals. Neither vacancies nor dwelling accessibility can be inferred from Census rent.",
+};
+
+function Departure({area}:{area:District}) {
+  const [status,show]=useState("");
+  const [busy,setBusy]=useState(false);
+  async function check() {
+    setBusy(true);
+    show("Checking departure board…");
+    try {
+      const r=await fetch("/api/care/district-board?lga="+area.id,{cache:"no-store"});
+      if(!r.ok) throw new Error();
+      const data=await r.json();
+      if(data.id!==area.id || data.stop!==area.stop || !Number.isFinite(data.at) || data.at<Date.now()) throw new Error();
+      show((data.estimated?"Estimated":"Scheduled")+" at "+new Date(data.at).toLocaleString("en-AU",{timeZone:"Australia/Sydney"})+" Sydney time. Refresh before travel.");
+    } catch {show("Departure unavailable. Check the linked station board.");}
+    finally {setBusy(false);}
+  }
+  return <div>
+    <a className="underline" href={"https://transportnsw.info/stop?q="+area.stop}>{area.station} Station</a>
+    <button className="ml-2 min-h-11 rounded-lg border px-2" disabled={busy} onClick={check}
+      aria-label={"Check departure at "+area.station}>Check departure</button>
+    <p role="status">{status}</p>
+  </div>;
+}
+
+export function DistrictComparison({totals}:{totals:Record<string,number|null>}) {
+  const [sector,setSector]=useState<Sector>("Care");
+  const [region,setRegion]=useState("All");
+  const [order,sort]=useState("name");
+  const keys:readonly (keyof typeof descriptions)[]=metrics[sector];
+  const rows=districts.filter(a=>region==="All" || a.region===region).sort((a,b)=>{
+    const key=keys.find(k=>k===order);
+    return key ? b[key]-a[key] : a.name.localeCompare(b.name);
+  });
+  const field="ml-2 min-h-11 max-w-full rounded-lg border bg-white px-2";
+  return <div className="space-y-3">
+    <div className="flex flex-wrap gap-2">
+      {(Object.keys(metrics) as Sector[]).map(k=>
+        <button key={k} aria-pressed={sector===k} className={"min-h-11 rounded-xl border px-4 font-bold "+(sector===k?"bg-mapable-navy text-white":"bg-white")}
+          onClick={()=>{setSector(k);sort("name");}}>{k}</button>)}
+    </div>
+    <div className="flex flex-wrap gap-3">
+      <label>Catchment<select className={field} value={region} onChange={e=>setRegion(e.target.value)}>
+        {["All","Northern","Inner","Western"].map(n=><option key={n}>{n}</option>)}
+      </select></label>
+      <label className="min-w-0">Order<select className={field+" w-52"} value={order} onChange={e=>sort(e.target.value)}>
+        <option value="name">Council name</option>
+        {keys.map(k=><option key={k} value={k}>Highest first · {descriptions[k]}</option>)}
+      </select></label>
+    </div>
+    <p role="status" className="font-bold">{sector} · {rows.length} councils · ABS Census 2021</p>
+    <p>{notes[sector]}</p>
+    {sector==="Employment" && <p><a className="underline" href={vacancies}>Jobs and Skills Australia · November 2026 (DOCX)</a> · NSW recorded about 59,900 online job ads.</p>}
+    <div className="grid gap-3 md:grid-cols-2">
+      {rows.map(area=><article className="rounded-xl border border-slate-300 p-4" key={area.id}>
+        <h3 className="text-lg font-bold">{area.name}</h3>
+        <a className="underline" href={sources.census.replace("16700",area.id)}>ABS QuickStats · LGA {area.id}</a>
+        <dl className="mt-3 space-y-2">{keys.map(k=><div className="flex justify-between gap-2" key={k}>
+          <dt>{descriptions[k]}</dt><dd className="font-bold tabular-nums">{area[k].toLocaleString("en-AU")}</dd>
+        </div>)}</dl>
+        {sector==="Care" && <p className="mt-3"><a className="underline" href={sources.directory}>NDIS participants · September 2026</a> · {totals[area.id]?.toLocaleString("en-AU") ?? "Unverified"}</p>}
+        {sector==="Transport" && <Departure area={area}/>}
+      </article>)}
+    </div>
+    <p className="text-sm">Source · Australian Bureau of Statistics, Census 2021 QuickStats and <a className="underline" href={g18}>G18 v1.0.0 (CSV)</a>. G18 saved response retrieved 28 November 2026 UTC. QuickStats and station directory checked 22 December 2026. © Commonwealth of Australia · <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+  </div>;
+}
