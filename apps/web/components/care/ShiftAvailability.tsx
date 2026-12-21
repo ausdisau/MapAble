@@ -2,6 +2,7 @@
 
 import { defaults } from "@/lib/social/liveability";
 import type { Opportunities } from "@/lib/social/sample-opportunities";
+import { Benchmarks } from "./Benchmarks";
 import { LiveabilitySearch } from "./LiveabilitySearch";
 import { ShiftOverlay } from "@/components/care/ShiftOverlay";
 import type { SampleTransit } from "@/lib/care/shift-overlay";
@@ -27,7 +28,7 @@ const field = "mt-1 min-h-11 w-full rounded-xl border border-slate-400 bg-white 
 const focus = "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-mapable-brand";
 const label = (day:number,time:number) => days[day] + " · " + windows[time] + (time === 4 ? " next day" : "");
 
-export function ShiftAvailability({transit,mapEnabled,jobs,aiEnabled}:{aiEnabled:boolean;jobs:Opportunities;transit:SampleTransit;mapEnabled:boolean}) {
+export function ShiftAvailability({transit,mapEnabled,jobs,aiEnabled,benchmarks=false}:{benchmarks?:boolean;aiEnabled:boolean;jobs:Opportunities;transit:SampleTransit;mapEnabled:boolean}) {
   const [priorities,setPriorities] = useState(defaults);
   const [f,set] = useState<Filter>(initial);
   const [selected,pick] = useState(0);
@@ -105,6 +106,11 @@ export function ShiftAvailability({transit,mapEnabled,jobs,aiEnabled}:{aiEnabled
         </div>
       </fieldset>
     </section>
+    {benchmarks && <div hidden={!active}>
+      <Benchmarks priorities={priorities} requireCare={f.required.length>0}
+        shift={active ? f.service+" · "+label(active.day,active.time)+(f.required.length?" · "+f.required.join(", "):"") : ""}
+        context={JSON.stringify([active?.day,active?.time,f.service,f.required,priorities.minutes,priorities.radius])}/>
+    </div>}
     {active ? <ShiftOverlay jobs={jobs} priorities={priorities} change={setPriorities} filter={f} day={active.day} time={active.time} transit={transit} enabled={mapEnabled}
       choose={area=>{
         update({...f,area});

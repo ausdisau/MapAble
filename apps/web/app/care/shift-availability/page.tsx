@@ -33,7 +33,7 @@ export default async function ShiftAvailabilityPage() {
         </div>
         {process.env.MAPABLE_PUBLIC_EVIDENCE === "true" &&
           <Suspense fallback={<p role="status">Checking public sources…</p>}><EvidencePanel/></Suspense>}
-        <ShiftAvailability aiEnabled={assistantEnabled()} jobs={sampleOpportunities} transit={await sampleTransit(new MockGtfsAdapter())}
+        <ShiftAvailability benchmarks={process.env.MAPABLE_PUBLIC_EVIDENCE === "true"} aiEnabled={assistantEnabled()} jobs={sampleOpportunities} transit={await sampleTransit(new MockGtfsAdapter())}
           mapEnabled={isCareTransportMapEnabled() && process.env.MAP_INTEGRATION_ENABLED === "true" && process.env.OPENSTREETMAP_ENABLED === "true"} />
       </div>
     </div>
