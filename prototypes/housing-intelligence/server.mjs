@@ -1,0 +1,14 @@
+import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
+import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
+import {z} from 'zod';
+import {assess} from './engine.mjs';
+import {dataset,discover,inspect,sources} from './adapters.mjs';
+const server=new McpServer({name:'mapable-housing-poc',version:'0.1.0'});
+const pack=value=>({content:[{type:'text',text:JSON.stringify(value)}]});
+const tool=(name,description,inputSchema,fn)=>server.registerTool(name,{description,inputSchema,annotations:{readOnlyHint:true}},async arg=>{try{return pack(await fn(arg))}catch{return {isError:true,...pack({error:'Operation unavailable; check local configuration, provider quota and logs. No charges or matches inferred.'})}}});
+tool('housing_search','Return synthetic housing matches, never live availability.',{},async()=>{const {properties,profile}=await dataset();return {mode:'synthetic',results:properties.map(p=>({...p,assessment:assess(p,profile)}))}});
+tool('housing_assess','Assess one fictitious property against demo functional constraints.',{id:z.string().regex(/^SYN-[0-9]{2}$/)},async({id})=>{const {properties,profile}=await dataset();const p=properties.find(x=>x.id===id);return p?assess(p,profile):{error:'Unknown synthetic ID'}});
+tool('housing_sources','List public design and transport evidence references.',{},async()=>sources);
+tool('housing_discover_evidence','Optional bounded Exa discovery: official public evidence only; may use API credits.',{},discover);
+tool('housing_inspect_evidence','Optional bounded Firecrawl inspection: official public evidence only; may use API credits.',{id:z.enum(['ndia','tfnsw'])},async({id})=>inspect(id));
+await server.connect(new StdioServerTransport());
