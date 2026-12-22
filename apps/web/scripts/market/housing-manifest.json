@@ -1,0 +1,50 @@
+[
+  {
+    "url": "https://www.abs.gov.au/statistics/industry/building-and-construction/building-approvals-australia/oct-2026/87310do005_202610.xlsx",
+    "state": 1,
+    "subtotal": 18177,
+    "sha256": "4a293d9fd1bd29a62e080144b41092cd19fb5d8a6530ced680752e5f2ec54c6c"
+  },
+  {
+    "url": "https://www.abs.gov.au/statistics/industry/building-and-construction/building-approvals-australia/oct-2026/87310do009_202610.xlsx",
+    "state": 2,
+    "subtotal": 19100,
+    "sha256": "89dda95a49eacfaea315af6af3664b5150398dbc6b6bff96596315f258c6c2c7"
+  },
+  {
+    "url": "https://www.abs.gov.au/statistics/industry/building-and-construction/building-approvals-australia/oct-2026/87310do013_202610.xlsx",
+    "state": 3,
+    "subtotal": 16287,
+    "sha256": "8efe1e78ea441d513ce66cc1e9e7d4c34175306e6516cda0b640552bbbd931ce"
+  },
+  {
+    "url": "https://www.abs.gov.au/statistics/industry/building-and-construction/building-approvals-australia/oct-2026/87310do017_202610.xlsx",
+    "state": 4,
+    "subtotal": 6554,
+    "sha256": "1edb0cdd933040738b0ff028eef35af01425984eea46a12dfad6d6e15b8af0dc"
+  },
+  {
+    "url": "https://www.abs.gov.au/statistics/industry/building-and-construction/building-approvals-australia/oct-2026/87310do021_202610.xlsx",
+    "state": 5,
+    "subtotal": 9897,
+    "sha256": "6cbbaeef33d26a2dc74a3a21da9a54ba6ca1295c8fe1a098eb14692875ca8a75"
+  },
+  {
+    "url": "https://www.abs.gov.au/statistics/industry/building-and-construction/building-approvals-australia/oct-2026/87310do025_202610.xlsx",
+    "state": 6,
+    "subtotal": 1030,
+    "sha256": "ebd1aff362d8e070537956cb43a9e2b0b6413473e969009fcb6f093b62969146"
+  },
+  {
+    "url": "https://www.abs.gov.au/statistics/industry/building-and-construction/building-approvals-australia/oct-2026/87310do029_202610.xlsx",
+    "state": 7,
+    "subtotal": 377,
+    "sha256": "8f616c5b02a1afcfda9667aa8db43f03102b8bcfa1b183939a563837ac526bf7"
+  },
+  {
+    "url": "https://www.abs.gov.au/statistics/industry/building-and-construction/building-approvals-australia/oct-2026/87310do033_202610.xlsx",
+    "state": 8,
+    "subtotal": 1046,
+    "sha256": "bcccbaedbc413bb67e45ed8840a44fff8e5d920ab62fc6a20ebdd28314fa4409"
+  }
+]

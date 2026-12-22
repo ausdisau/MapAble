@@ -1,0 +1,46 @@
+{
+  "geo.json": {
+    "url": "https://geo.abs.gov.au/arcgis/rest/services/ASGS2026/LGA/FeatureServer/0/query?where=1%3D1&outFields=LGA_CODE_2026%2CLGA_NAME_2026&returnGeometry=false&f=json",
+    "sha256": "462d3454f965c5b594038f6bc1cc68799e6a6c828772fa3172f418186d5e8d64"
+  },
+  "geo-full.json": {
+    "url": "https://geo.abs.gov.au/arcgis/rest/services/ASGS2026/LGA/FeatureServer/0/query?where=1%3D1&outFields=LGA_CODE_2026&outSR=4326&returnGeometry=true&f=geojson",
+    "sha256": "2cb7927e180d0c7ad75c59648cc440b3e7399bafecff30f95ae2462dd91f12f2"
+  },
+  "pop.xlsx": {
+    "url": "https://www.abs.gov.au/statistics/people/population/regional-population-age-and-sex/2025/32350DS0004_2025.xlsx",
+    "sha256": "fbaba7f576e6c237b51ff0c0b8434d17d6e1ff0e2fb463cdf7909db7ad34978f"
+  },
+  "MB.xlsx": {
+    "url": "https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs/edition-4-july-2026-june-2031/access-and-downloads/allocation-files/MB_2026_AUST.xlsx",
+    "sha256": "b4b06c3c0d25b8f52ac1543c6ccb4fd46ee64aae80ac159b3cc8ffb2a9c303b0"
+  },
+  "LGA.xlsx": {
+    "url": "https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs/edition-4-july-2026-june-2031/access-and-downloads/allocation-files/LGA_2026_AUST.xlsx",
+    "sha256": "37ab0e845db778a7288fd3e196f49d399c913879a1405247603ed0e6dbc5494a"
+  },
+  "hospitals.json": {
+    "url": "https://myhospitalsapi.aihw.gov.au/api/v1/reporting-units",
+    "sha256": "3a969ef5f695cd92afe3ac7974d4dec25e02328d33a8363cf65f6bfbe1c8f455"
+  },
+  "cp-map": {
+    "url": "https://changingplaces.org.au/find",
+    "sha256": "aee4fc369eba2a97803ed12b30ffd9afc905d2b7963fc73623af376498f77558"
+  },
+  "ndia.csv": {
+    "url": "https://dataresearch.ndis.gov.au/media/4237/download?attachment=",
+    "sha256": "cf3428e0b77174fa114eea72167cd63d4b941307d7d5bf6761128791a2625e19"
+  },
+  "care-providers.csv": {
+    "url": "https://dataresearch.ndis.gov.au/media/4621/download?attachment=",
+    "sha256": "f054d5f119aaed9018b8a17203ba1aed35bd8a97408e87869f77408beb3210c3"
+  },
+  "sda-4616.csv": {
+    "url": "https://dataresearch.ndis.gov.au/media/4616/download?attachment=",
+    "sha256": "f928922b4e922a913eaf88bd22ded7c748964b147d3fbc401d7683b66508fa74"
+  },
+  "sda-4618.csv": {
+    "url": "https://dataresearch.ndis.gov.au/media/4618/download?attachment=",
+    "sha256": "3f2b4bc93bec23c83310b0c3ccec1a01c47cd3631e2c98635df11c1266a6b3cc"
+  }
+}

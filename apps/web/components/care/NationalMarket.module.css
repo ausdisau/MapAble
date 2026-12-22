@@ -1,0 +1,70 @@
+.root{--navy:#112f47;--teal:#006861;--edge:#cfdee4;--slate:#465e70;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;font:400 1rem/1.5 system-ui,sans-serif;color:var(--navy);font-variant-numeric:tabular-nums;container-type:inline-size;overflow-wrap:anywhere}
+.root *{box-sizing:border-box}
+.root :is(h2,h3,h4,p){margin:0}
+.root h2{font-size:clamp(1.75rem,4.2cqi,2.85rem);line-height:1.1;font-weight:760;letter-spacing:-.04em;color:inherit}
+.root h3{font-size:1.28rem;font-weight:730;letter-spacing:-.02em}
+.root h4{font-size:1.1rem;font-weight:720}
+.root p{color:var(--slate);font-size:.94rem}
+.root a,.root th button{color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+.root button,.root select,.root input{min-height:46px;max-width:100%;font:inherit;font-size:.94rem;color:inherit;background:#fff;padding:9px 12px;border:1px solid #869da9;border-radius:11px}
+.root :is(button,select,summary){cursor:pointer}
+.root button,.actions,.line,.brand,.legend{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap}
+.root button{font-weight:660;justify-content:center}
+.root button:disabled{opacity:.5;cursor:default}
+.root button:hover:not(:disabled){box-shadow:inset 0 0 0 2px #108678}
+.root :focus-visible{outline:3px solid #b64d00;outline-offset:3px}
+.root button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.root label{display:block;font-size:.9rem;font-weight:680}
+.root :is(select,input){display:block;width:100%;font-weight:450;margin-top:.35rem;text-overflow:ellipsis}
+.line{justify-content:space-between}
+.header{background:var(--navy);color:#fff;padding:clamp(18px,3cqi,32px);border-radius:22px}
+.header .line{color:#ccdee8;font-size:.9rem;margin-bottom:1rem}
+.brand{font-size:.8rem;font-weight:800;color:#8ee5d4;letter-spacing:.12em;text-transform:uppercase}
+.header p{color:#d4e6ed;font-size:1rem;margin:.5rem 0 1.2rem}
+.header button{background:none;border-color:#90aaba;padding-inline:1rem}
+.header button[aria-pressed=true]{background:#d8f5ed;color:#113f41}
+.header :focus-visible{outline-color:#ffcc61}
+.selects,.domains,.feature,.numbers,.controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.domains{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.feature{grid-template-columns:1fr 1.2fr}
+.card,.map{padding:clamp(16px,2.2cqi,26px);border:1px solid var(--edge);border-radius:20px;min-width:0;background:#fff}
+.map{background:#f1f8fa}
+.card>*+*,.result>*+*{margin-top:.8rem!important}
+.map svg{display:block;width:100%;max-height:288px;margin:.55rem auto}
+.map .line{margin-bottom:.35rem}
+.legend{font-size:.82rem;gap:5px;margin-bottom:9px}
+.legend i{display:block;width:20px;height:14px;border:1px solid #688595;border-radius:3px}
+.legend i:nth-of-type(5),.legend i:nth-of-type(6){margin-left:.7rem}
+.map p{font-size:.86rem}
+.result>strong{font-size:clamp(2rem,4.6cqi,3.1rem);line-height:1.14;letter-spacing:-.04em;color:var(--teal)}
+.result h3{margin-top:6px!important}
+.result>p{margin-top:.25rem!important}
+.controls,.result .numbers{grid-template-columns:repeat(2,minmax(0,1fr))}
+.numbers{margin:.65rem 0;gap:10px}
+.numbers>div{background:#ebf5f4;padding:12px;border-radius:12px;font-size:.9rem}
+.numbers strong{display:block;font-size:1.34rem}
+.note{background:#f0f5f9;border-left:4px solid #36869b;padding:14px}
+.root table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.96rem}
+.root :is(td,th){text-align:right;padding:.55rem .65rem;border-bottom:1px solid var(--edge)}
+.root th:first-child{text-align:left;width:55%}
+.root .compare th:first-child{width:40%}
+.root th button,.root th button[aria-pressed=true]{background:none;border:0;color:var(--teal);text-align:left;justify-content:flex-start;padding:.15rem}
+.root thead th{color:var(--slate);background:#f1f5f8;font-size:.9rem}
+.root small{font-weight:450;font-size:.83rem;color:var(--slate);display:block}
+.root tr[data-active=true]{background:#e7f6f2}
+.root summary{font-weight:720;min-height:44px;line-height:1.6}
+.root li{margin:.5rem 0}
+@container(max-width:850px){
+  .domains{display:flex;flex-wrap:wrap}
+  .domains button{flex:auto}
+  .feature,.selects,.numbers{grid-template-columns:1fr}
+}
+@container(max-width:565px){
+  .controls{grid-template-columns:1fr}
+  .root :is(td,th,.compare th:first-child){padding:.45rem .18rem;font-size:.83rem}
+  .root .compare th:first-child{width:33%}
+  .root th button,.root thead th{font-size:.8rem}
+  .root small{font-size:.76rem}
+  .root .numbers{grid-template-columns:1fr}
+  .root{gap:12px}
+}

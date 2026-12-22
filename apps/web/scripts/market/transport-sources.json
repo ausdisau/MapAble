@@ -1,0 +1,201 @@
+{
+  "1": {
+    "state": "NSW",
+    "credit": "Transport for NSW · Timetables Complete GTFS via MobilityData mdb-2449",
+    "url": "https://opendata.transport.nsw.gov.au/dataset/timetables-complete-gtfs",
+    "licence": "CC BY",
+    "feeds": [
+      {
+        "file": "nsw.zip",
+        "url": "https://files.mobilitydatabase.org/mdb-2449/latest.zip",
+        "sha256": "087839ea273e3986bba61522de487b7f5e6fb8d564452bc62b32ef74b2d0b81c"
+      }
+    ]
+  },
+  "2": {
+    "state": "VIC",
+    "credit": "Victorian Department of Transport and Planning · GTFS Schedule",
+    "url": "https://opendata.transport.vic.gov.au/dataset/gtfs-schedule",
+    "licence": "CC BY 4.0",
+    "feeds": [
+      {
+        "file": "vicgtfs.zip",
+        "url": "https://opendata.transport.vic.gov.au/dataset/3f4e292e-7f8a-4ffe-831f-1953be0fe448/resource/8af7737c-5c9e-4022-aa98-911aa04370a7/download/gtfs.zip",
+        "sha256": "22cda7fdc30897adf1f1570df1c10e94eea5271c134299fb9e398bab25a12187"
+      }
+    ]
+  },
+  "3": {
+    "state": "QLD",
+    "credit": "Translink · 19 published regional feeds including SEQ",
+    "url": "https://www.data.qld.gov.au/dataset/general-transit-feed-specification-gtfs-translink",
+    "licence": "CC BY 4.0",
+    "feeds": [
+      {
+        "file": "SEQ_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/SEQ_GTFS.zip",
+        "sha256": "e42749e687d18faea8166de7bdd79475ea7bf602ab25f5d0023ed13478100ce1"
+      },
+      {
+        "file": "BOW_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/BOW_GTFS.zip",
+        "sha256": "317d0083b6cf11db7352fad975aea8364c6d074f7ae690502dcf3980acb76cd1"
+      },
+      {
+        "file": "BUN_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/BUN_GTFS.zip",
+        "sha256": "b0d1ca46db6a20135b6f3a6d78e99fe2696742cae131e5fac28651fc0851b9fc"
+      },
+      {
+        "file": "CNS_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/CNS_GTFS.zip",
+        "sha256": "729ac4358179fc618294ef94ef9648dc7787d503f507a4caf8f6ddb026b41c75"
+      },
+      {
+        "file": "GLT_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/GLT_GTFS.zip",
+        "sha256": "f9c6595d4ce0ebadcaf2675877390bbd4ddb456b243e27fccf065c32a0f8608c"
+      },
+      {
+        "file": "GYM_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/GYM_GTFS.zip",
+        "sha256": "f7744d22cff3b486b8c4242e6fb032dc54a17f6a5a7c959ea61901ad45fd3708"
+      },
+      {
+        "file": "INN_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/INN_GTFS.zip",
+        "sha256": "ce92349d0910b2b31f5debda925356d93bb41fbf6a18aeb84eb17985f000968a"
+      },
+      {
+        "file": "KIL_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/KIL_GTFS.zip",
+        "sha256": "121227310d257c94161bce8444b98a333dc6aaa67b292fa83320b24c8c69fad5"
+      },
+      {
+        "file": "MKY_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/MKY_GTFS.zip",
+        "sha256": "e2cf95514286f3c6fe94482044ff40ad292f0249abae65441597c7ba2f74fd23"
+      },
+      {
+        "file": "MAG_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/MAG_GTFS.zip",
+        "sha256": "543c3409326e25556f613f8f2c8ac7eb2a49eaca5cc117ba1222d3a23b03d032"
+      },
+      {
+        "file": "MIF_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/MIF_GTFS.zip",
+        "sha256": "e37eadf3c1d155d25d55eeca05282d8128d27a7cb449e0274ec60b03a6ae12e5"
+      },
+      {
+        "file": "MAL_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/MAL_GTFS.zip",
+        "sha256": "973ffb0d637bb1f0e69f7c497aee39b0a5e2510deb7e58efefbb82da6ba175a3"
+      },
+      {
+        "file": "MHB_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/MHB_GTFS.zip",
+        "sha256": "d3c30188237ffc298908e66620b8b59f2aefc5fc0cf146a20330e2b4267bc723"
+      },
+      {
+        "file": "NSI_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/NSI_GTFS.zip",
+        "sha256": "bb569a89bde7639b9e2dec26a23bc935109add4e480f2c6946dbaa095b27baf5"
+      },
+      {
+        "file": "RKY_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/RKY_GTFS.zip",
+        "sha256": "d2d26c22ad2429fbbd3bd3a2f30308ca27b143b545e8f37fe82f829f353e71f0"
+      },
+      {
+        "file": "TWB_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/TWB_GTFS.zip",
+        "sha256": "f8c3517cb719f1d6ab3eedca1f0acd93d450b8cf78276ab483f631b9b92695e5"
+      },
+      {
+        "file": "TSV_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/TSV_GTFS.zip",
+        "sha256": "819bbf6eba11f31d0f270e97a790200617daa6ca3dce92e79e05c86624268c8f"
+      },
+      {
+        "file": "WAR_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/WAR_GTFS.zip",
+        "sha256": "b4e6913d1f97da71298872d920d7427b2ff7246d4b42c142216094753b3d47d7"
+      },
+      {
+        "file": "WHT_GTFS.zip",
+        "url": "https://gtfsrt.api.translink.com.au/GTFS/WHT_GTFS.zip",
+        "sha256": "1d6c62a71180fd4d975306d4df775ee7200185f693a75e9464344d40dfafa9bf"
+      }
+    ]
+  },
+  "4": {
+    "state": "SA",
+    "credit": "Adelaide Metro – Department for Infrastructure and Transport, South Australia",
+    "url": "https://www.adelaidemetro.com.au/developer-info",
+    "licence": "Creative Commons Attribution",
+    "feeds": [
+      {
+        "file": "mdb-660.zip",
+        "url": "https://gtfs.adelaidemetro.com.au/v1/static/latest/google_transit.zip",
+        "sha256": "8a1e1ffb1759cfab6651cd05c732cc826f584fa9cc48739caaf85b0c46452a9e"
+      }
+    ]
+  },
+  "5": {
+    "state": "WA",
+    "credit": "WA data is available free of charge from www.transperth.wa.gov.au",
+    "url": "https://www.transperth.wa.gov.au/about/spatial-data-access",
+    "licence": "Public Transport Authority spatial data licence",
+    "feeds": [
+      {
+        "file": "wa.zip",
+        "url": "https://www.transperth.wa.gov.au/TimetablePDFs/GoogleTransit/Production/google_transit.zip",
+        "sha256": "aee9c432240d52b2baf6ae84062160544c2a442b786c36219fa5b77791f85535"
+      }
+    ]
+  },
+  "6": {
+    "state": "TAS",
+    "credit": "Tasmanian Government · GTFS Data",
+    "url": "https://www.transport.tas.gov.au/public_transport/gtfs-data",
+    "licence": "CC BY 4.0",
+    "feeds": [
+      {
+        "file": "tas.zip",
+        "url": "https://www.transport.tas.gov.au/__data/assets/file/0011/557615/tas_gtfs.zip",
+        "sha256": "e5f05ceb7603f17f52b46cd5db7c6d5a763a71e9b66125afa93aeb76e108d4ca"
+      }
+    ]
+  },
+  "7": {
+    "state": "NT",
+    "credit": "NT Department of Logistics and Infrastructure · Darwin and Alice Springs buses",
+    "url": "https://dli.nt.gov.au/data/bus-timetable-data-and-geographic-information",
+    "licence": "CC BY 4.0",
+    "feeds": [
+      {
+        "file": "mdb-680.zip",
+        "url": "https://dli.nt.gov.au/data-feeds/bus-gtfs/google-transit-darwin.zip?v=0.39.1",
+        "sha256": "49d2a7a29be5cdd6f82a5aa22c9ab98a6a3804b78800243907206107a3fbb951"
+      },
+      {
+        "file": "mdb-683.zip",
+        "url": "https://dli.nt.gov.au/data-feeds/bus-gtfs/google-transit-alice.zip?v=0.14.1",
+        "sha256": "546b91d4f34f8d111027c7d7caefce7ed5ea2fe97fdfff308c72c83baf1b66e1"
+      }
+    ]
+  },
+  "8": {
+    "state": "ACT",
+    "credit": "Transport Canberra · light rail only",
+    "url": "https://www.transport.act.gov.au/contact-us/information-for-developers",
+    "licence": "CC BY 4.0",
+    "feeds": [
+      {
+        "file": "mdb-935.zip",
+        "url": "https://www.transport.act.gov.au/googletransit/google_transit_lr.zip",
+        "sha256": "b40176b786b03c387ef5572b193f543df0130f4356d1190fd100bedf4436713f"
+      }
+    ]
+  }
+}
